@@ -3,8 +3,7 @@ import pandas as pd
 from pathlib import Path
 
 
-DATA_FILE = Path("data/records.csv")
-
+DATA_FILE = Path(__file__).resolve().parent.parent / "records.csv"
 
 def load_records():
     """Load engineering records from CSV."""
