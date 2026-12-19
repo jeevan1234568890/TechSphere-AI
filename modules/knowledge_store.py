@@ -5,7 +5,7 @@ from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 DB_PATH = BASE_DIR / "data" / "techsphere.db"
-CSV_PATH = BASE_DIR / "data" / "records.csv"
+CSV_PATH = BASE_DIR / "records.csv"
 
 
 def get_connection():
