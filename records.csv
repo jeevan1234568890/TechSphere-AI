@@ -1,0 +1,13 @@
+record_id,record_type,content,related_ids,version
+REQ-01,requirement,The device must log temperature every 10 seconds.,,1
+DES-01,design,The sensor module records temperature every 10 seconds.,REQ-01,1
+TC-01,test_case,Check whether temperature recording interval is 10 seconds.,REQ-01,1
+TR-01,test_result,Temperature interval test passed.,TC-01,1
+REQ-02,requirement,The system must detect overheating above 80 degrees.,,1
+DES-02,design,Temperature monitoring module detects overheating above 80 degrees.,REQ-02,1
+TC-02,test_case,Verify overheating detection above 80 degrees.,REQ-02,1
+REQ-03,requirement,The system must send an alert when overheating occurs.,,1
+DES-03,design,Alert notification module sends overheating alerts.,REQ-03,1
+TC-03,test_case,Verify overheating alert notification.,REQ-03,1
+REQ-04,requirement,The system must store sensor readings locally.,,1
+DES-04,design,Local database stores sensor readings.,REQ-04,1
