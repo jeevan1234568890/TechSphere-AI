@@ -16,12 +16,29 @@ def load_records():
 
 def get_linked_records(df, record_id, record_type):
     """Find records linked to a particular ID."""
-    results = df[df["record_type"] == record_type]
+
+    normalized_types = (
+        df["record_type"]
+        .astype(str)
+        .str.strip()
+        .str.lower()
+        .str.replace(r"[\s-]+", "_", regex=True)
+    )
+
+    expected_type = (
+        record_type.strip()
+        .lower()
+        .replace(" ", "_")
+        .replace("-", "_")
+    )
+
+    results = df[normalized_types == expected_type]
 
     return results[
         results["related_ids"].apply(
             lambda ids: record_id in [
-                item.strip() for item in str(ids).split(",")
+                item.strip()
+                for item in str(ids).split(",")
             ]
         )
     ]
@@ -29,7 +46,15 @@ def get_linked_records(df, record_id, record_type):
 
 def analyze_traceability(df):
     df = df.fillna("")
-    requirements = df[df["record_type"] == "requirement"]
+    normalized_types = (
+    df["record_type"]
+    .astype(str)
+    .str.strip()
+    .str.lower()
+    .str.replace(r"[\s-]+", "_", regex=True)
+)
+
+requirements = df[normalized_types == "requirement"]
 
     report = []
 
