@@ -54,7 +54,7 @@ def analyze_traceability(df):
     .str.replace(r"[\s-]+", "_", regex=True)
 )
 
-requirements = df[normalized_types == "requirement"]
+    requirements = df[normalized_types == "requirement"]
 
     report = []
 
