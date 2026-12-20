@@ -14,7 +14,14 @@ from modules.traceability import (
     load_records,
     analyze_traceability
 )
+from modules.knowledge_store import (
+    initialize_database,
+    save_project,
+    get_all_projects,
+    get_project
+)
 
+initialize_database()
 st.set_page_config(
     page_title="TechSphere AI",
     page_icon="🚀",
@@ -23,6 +30,40 @@ st.set_page_config(
 
 st.title("🚀 TechSphere AI")
 st.caption("AI-Enabled Engineering Lifecycle Management")
+
+st.sidebar.header("📁 Project Management")
+
+with st.sidebar.form("create_project_form"):
+    project_name = st.text_input("Project Name")
+    project_description = st.text_area("Project Description")
+
+    create_project = st.form_submit_button("Create Project")
+
+    if create_project:
+        if project_name.strip():
+            save_project(project_name.strip(), project_description)
+            st.sidebar.success("Project created successfully!")
+            st.rerun()
+        else:
+            st.sidebar.warning("Enter a project name.")
+projects = get_all_projects()
+
+if projects:
+    project_options = {
+        f"{project[1]} (ID: {project[0]})": project[0]
+        for project in projects
+    }
+
+    selected_project = st.sidebar.selectbox(
+        "Select Project",
+        list(project_options.keys())
+    )
+    selected_project_id = project_options[selected_project]
+    st.session_state["project_id"] = selected_project_id
+
+else:
+    st.sidebar.info("Create a project to get started.")
+
 
 st.sidebar.header("📂 Project Upload")
 
