@@ -2,13 +2,13 @@
 import streamlit as st
 import pandas as pd
 import plotly.express as px
-
-from modules.knowledge_store import (
-    initialize_database,
-    import_csv,
-    search_records,
-    get_all_records
+import io
+from reportlab.lib import colors
+from reportlab.lib.pagesizes import A4, landscape
+from reportlab.platypus import (
+    SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
 )
+from reportlab.lib.styles import getSampleStyleSheet
 
 from modules.traceability import (
     load_records,
@@ -22,24 +22,68 @@ st.set_page_config(
 )
 
 st.title("🚀 TechSphere AI")
-st.caption(
-    "AI-Enabled Engineering Lifecycle Management"
+st.caption("AI-Enabled Engineering Lifecycle Management")
+
+st.sidebar.header("📂 Project Upload")
+
+uploaded_file = st.sidebar.file_uploader(
+    "Upload Engineering Dataset",
+    type=["csv", "xlsx"]
 )
 
 try:
-    records = load_records()
-    report = analyze_traceability()
+    # Load uploaded or default dataset
+    if uploaded_file is not None:
+        if uploaded_file.name.endswith(".csv"):
+            records = pd.read_csv(uploaded_file).fillna("")
+        else:
+            records = pd.read_excel(uploaded_file).fillna("")
+
+        st.sidebar.success("Dataset uploaded successfully!")
+
+    else:
+        records = load_records()
+        st.sidebar.info("Using default project dataset")
+
+    # Validate columns
+    required_columns = [
+        "record_id",
+        "record_type",
+        "related_ids",
+        "content"
+    ]
+
+    missing_columns = [
+        col for col in required_columns
+        if col not in records.columns
+    ]
+
+    if missing_columns:
+        st.error(
+            "Missing columns: " + ", ".join(missing_columns)
+        )
+        st.stop()
+
+    # Analyse uploaded data
+    report = analyze_traceability(records)
 
     total = len(records)
     requirements = len(
-        records[records["record_type"] == "requirement"]
+        records[
+            records["record_type"].astype(str).str.lower()
+            == "requirement"
+        ]
     )
+
     complete = len(
         report[report["Status"] == "COMPLETE"]
     )
+
     gaps = len(report) - complete
 
     st.divider()
+
+    st.subheader("📊 Project Dashboard")
 
     c1, c2, c3, c4 = st.columns(4)
 
@@ -50,7 +94,7 @@ try:
 
     st.divider()
 
-    st.subheader("📊 Traceability Overview")
+    st.subheader("📈 Traceability Overview")
 
     chart_data = pd.DataFrame({
         "Status": ["Complete", "Gap Detected"],
@@ -86,86 +130,197 @@ try:
     else:
         for _, row in flagged.iterrows():
             with st.expander(
-                f"{row['Requirement']} - {row['Status']}"
+                f"{row['Requirement']} - GAP DETECTED"
             ):
                 st.write("Description:", row["Description"])
                 st.write("Issues:", row["Issues"])
                 st.write("Design:", row["Design"])
-                st.write("Test cases:", row["Test Cases"])
-                st.write("Test results:", row["Test Results"])
+                st.write("Test Cases:", row["Test Cases"])
+                st.write("Test Results:", row["Test Results"])
+
+    st.divider()
 
     st.subheader("🤖 Ask TechSphere AI")
-	
 
     question = st.text_input(
-    "Ask about your engineering project",
-    placeholder="Which requirements have missing test results?"
-)
-    
-    
+        "Ask about your engineering project",
+        placeholder="Which requirements have missing test results?"
+    )
+
     if st.button("Analyze Question"):
         if question.strip():
             q = question.lower()
 
-            if "completely verified" in q or "fully verified" in q or "verified" in q:
-                verified = report[
-                    report["Status"].astype(str).str.strip().str.upper() == "COMPLETE"
+            if "verified" in q or "complete" in q:
+                result = report[
+                    report["Status"] == "COMPLETE"
                 ]
+                st.write("Verified Requirements")
+                st.dataframe(result, use_container_width=True)
 
-                st.subheader("Completely Verified Requirements")
-
-                if not verified.empty:
-                    for _, row in verified.iterrows():
-                        st.success(f"{row['Requirement']} - Verified")
-                        st.write("Description:", row["Description"])
-                        st.write("Design:", row["Design"])
-                        st.write("Test Case:", row["Test Cases"])
-                        st.write("Test Results:", row["Test Results"])
-                else:
-                    st.info("No completely verified requirements found.")
-
-            elif "missing test case" in q or "test cases" in q:
-                missing = report[
-                    report["Test Cases"].astype(str)
-                    .str.strip().str.lower().isin(["missing", "", "nan", "none"])
+            elif "missing test case" in q:
+                result = report[
+                    report["Test Cases"] == "Missing"
                 ]
+                st.write("Requirements with Missing Test Cases")
+                st.dataframe(result, use_container_width=True)
 
-                st.subheader("Requirements with Missing Test Cases")
-
-                if not missing.empty:
-                    for _, row in missing.iterrows():
-                        st.error(f"{row['Requirement']} - Missing Test Case")
-                        st.write("Description:", row["Description"])
-                        st.write("Issues:", row["Issues"])
-                        st.divider()
-                else:
-                    st.success("No missing test cases found.")
-
-            elif "missing test result" in q or "test results" in q:
-                missing = report[
-                    report["Test Results"].astype(str)
-                    .str.strip().str.lower().isin(["missing", "", "nan", "none"])
+            elif "missing test result" in q:
+                result = report[
+                    report["Test Results"] == "Missing"
                 ]
+                st.write("Requirements with Missing Test Results")
+                st.dataframe(result, use_container_width=True)
 
-                st.subheader("Requirements with Missing Test Results")
-
-                if not missing.empty:
-                    for _, row in missing.iterrows():
-                        st.error(f"{row['Requirement']} - Missing Test Result")
-                        st.write("Description:", row["Description"])
-                        st.write("Test Case:", row["Test Cases"])
-                        st.write("Issues:", row["Issues"])
-                        st.divider()
-                else:
-                    st.success("No missing test results found.")
+            elif "missing design" in q:
+                result = report[
+                    report["Design"] == "Missing"
+                ]
+                st.write("Requirements with Missing Designs")
+                st.dataframe(result, use_container_width=True)
 
             else:
-                st.info("Try asking about verified requirements, missing test cases or missing test results.")
-
+                st.info(
+                    "Try asking about verified requirements, "
+                    "missing test cases, missing test results "
+                    "or missing designs."
+                )
         else:
             st.warning("Please enter a question.")
-    
-	
+
+    st.divider()
+
+    st.subheader("📥 Download Project Analysis")
+
+    csv_report = report.to_csv(index=False).encode("utf-8")
+
+    st.download_button(
+        label="Download Traceability Report",
+        data=csv_report,
+        file_name="TechSphere_Analysis_Report.csv",
+        mime="text/csv"
+    )
+
+
+    st.subheader("📄 PDF Project Analysis Report")
+
+    def generate_pdf():
+        buffer = io.BytesIO()
+
+        doc = SimpleDocTemplate(
+            buffer,
+            pagesize=landscape(A4),
+            rightMargin=30,
+            leftMargin=30,
+            topMargin=30,
+            bottomMargin=30
+        )
+
+        styles = getSampleStyleSheet()
+        elements = []
+
+        elements.append(
+            Paragraph("TechSphere AI", styles["Title"])
+        )
+        elements.append(
+            Paragraph(
+                "Engineering Project Analysis Report",
+                styles["Heading2"]
+            )
+        )
+        elements.append(Spacer(1, 15))
+
+        elements.append(
+            Paragraph(
+                f"Total Records: {total} | "
+                f"Requirements: {requirements} | "
+                f"Complete: {complete} | Gaps: {gaps}",
+                styles["Normal"]
+            )
+        )
+        elements.append(Spacer(1, 15))
+
+        elements.append(
+            Paragraph("Requirement Traceability Matrix",
+                      styles["Heading2"])
+        )
+
+        columns = [
+            "Requirement", "Description", "Design",
+            "Test Cases", "Test Results", "Status", "Issues"
+        ]
+
+        
+        table_data = [
+            [Paragraph(str(col), styles["Normal"]) for col in columns]
+        ]
+
+        for _, row in report.iterrows():
+            table_data.append([
+                Paragraph(str(row[col]), styles["Normal"])
+                for col in columns
+            ])
+
+            table = Table(
+                table_data,
+                repeatRows=1,
+                colWidths=[65, 155, 75, 75, 75, 75, 120]
+            )
+
+        table.setStyle(TableStyle([
+            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#263B5A")),
+            ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+            ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
+            ("FONTSIZE", (0, 0), (-1, -1), 7),
+            ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ("ROWBACKGROUNDS", (0, 1), (-1, -1),
+             [colors.white, colors.HexColor("#EDF2F7")]),
+            ("LEFTPADDING", (0, 0), (-1, -1), 5),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 5),
+        ]))
+
+        elements.append(table)
+        elements.append(Spacer(1, 15))
+
+        elements.append(
+            Paragraph("Missing Evidence Summary",
+                      styles["Heading2"])
+        )
+
+        if flagged.empty:
+            elements.append(
+                Paragraph("No traceability gaps detected.",
+                          styles["Normal"])
+            )
+        else:
+            for _, row in flagged.iterrows():
+                elements.append(
+                    Paragraph(
+                        f"<b>{row['Requirement']}</b>: "
+                        f"{row['Issues']}",
+                        styles["Normal"]
+                    )
+                )
+                elements.append(Spacer(1, 5))
+
+        doc.build(elements)
+        buffer.seek(0)
+
+        return buffer.getvalue()
+
+    try:
+        pdf_data = generate_pdf()
+
+        st.download_button(
+            label="📥 Download PDF Analysis Report",
+            data=pdf_data,
+            file_name="TechSphere_Project_Analysis.pdf",
+            mime="application/pdf"
+        )
+
+    except Exception as e:
+        st.error(f"PDF generation error: {e}")
+
 
 except Exception as e:
     st.error(f"Application error: {e}")
