@@ -28,7 +28,7 @@ def get_linked_records(df, record_id, record_type):
 
 
 def analyze_traceability(df):
-    df = fillna("")
+    df = df.fillna("")
     requirements = df[df["record_type"] == "requirement"]
 
     report = []
