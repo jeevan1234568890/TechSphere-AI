@@ -2,17 +2,14 @@
 import pandas as pd
 from pathlib import Path
 
-
-DATA_FILE = Path("data/records.csv")
-
+DATA_FILE = Path(__file__).resolve().parent.parent / "data" / "records.csv"
 
 def load_records():
-    """Load engineering records from CSV."""
+    """Load the default engineering dataset."""
     if not DATA_FILE.exists():
         raise FileNotFoundError("Engineering dataset not found!")
 
-    df = pd.read_csv(DATA_FILE).fillna("")
-    return df
+    return pd.read_csv(DATA_FILE).fillna("")
 
 
 def get_linked_records(df, record_id, record_type):
@@ -28,9 +25,33 @@ def get_linked_records(df, record_id, record_type):
     ]
 
 
-def analyze_traceability(df):
-    df = df.fillna("")
-    requirements = df[df["record_type"] == "requirement"]
+def analyze_traceability(df=None):
+    """Analyse either uploaded records or the default dataset."""
+
+    if df is None:
+        df = load_records()
+
+    df = df.fillna("").copy()
+
+    required_columns = [
+        "record_id",
+        "record_type",
+        "related_ids",
+        "content"
+    ]
+
+    missing = [
+        col for col in required_columns if col not in df.columns
+    ]
+
+    if missing:
+        raise ValueError(
+            f"Missing required columns: {', '.join(missing)}"
+        )
+
+    requirements = df[
+        df["record_type"].astype(str).str.lower() == "requirement"
+    ]
 
     report = []
 
@@ -54,7 +75,9 @@ def analyze_traceability(df):
             linked_results = get_linked_records(
                 df, test["record_id"], "test_result"
             )
-            test_results.extend(linked_results["record_id"].tolist())
+            test_results.extend(
+                linked_results["record_id"].tolist()
+            )
 
         if tests.empty or len(test_results) < len(tests):
             issues.append("Missing test result")
@@ -77,3 +100,4 @@ if __name__ == "__main__":
     print("\nTECHSPHERE AI - TRACEABILITY REPORT")
     print("=" * 60)
     print(result.to_string(index=False))
+

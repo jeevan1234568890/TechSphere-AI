@@ -24,6 +24,15 @@ def initialize_database():
                 version INTEGER DEFAULT 1
             )
         """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS projects (
+                project_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                project_name TEXT NOT NULL,
+                description TEXT,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
     print("Knowledge database initialized!")
 
 
@@ -87,6 +96,41 @@ def get_all_records():
         """).fetchall()
 
 
+def save_project(project_name, description=""):
+    with get_connection() as conn:
+        cursor = conn.execute(
+            """
+            INSERT INTO projects (project_name, description)
+            VALUES (?, ?)
+            """,
+            (project_name, description)
+        )
+        return cursor.lastrowid
+
+
+def get_all_projects():
+    with get_connection() as conn:
+        return conn.execute(
+            """
+            SELECT project_id, project_name, description,
+                   created_at, updated_at
+            FROM projects
+            ORDER BY created_at DESC
+            """
+        ).fetchall()
+
+
+def get_project(project_id):
+    with get_connection() as conn:
+        return conn.execute(
+            """
+            SELECT project_id, project_name, description,
+                   created_at, updated_at
+            FROM projects
+            WHERE project_id = ?
+            """,
+            (project_id,)
+        ).fetchone()
 if __name__ == "__main__":
     initialize_database()
     import_csv()
