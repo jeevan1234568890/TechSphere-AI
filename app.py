@@ -388,6 +388,11 @@ except Exception as e:
 # KNOWLEDGE BASE SEARCH
 # ==============================
 
+
+# ==============================
+# KNOWLEDGE BASE SEARCH
+# ==============================
+
 st.divider()
 st.header("📚 Knowledge Base")
 
@@ -398,33 +403,39 @@ keyword = st.text_input(
     placeholder="Enter a keyword (e.g. temperature)"
 )
 
-
 if st.button("🔍 Search Records"):
     if keyword.strip():
-        search_text = records[
-            ["record_id", "record_type", "content", "related_ids"]
-        ].fillna("").astype(str).agg(" ".join, axis=1)
-
-        results = records[
-            search_text.str.contains(
-                keyword.strip(),
-                case=False,
-                na=False
+        try:
+            response = (
+                supabase.table("records")
+                .select("record_id, record_type, content, related_ids")
+                .or_(
+                    f"record_id.ilike.%{keyword.strip()}%,"
+                    f"record_type.ilike.%{keyword.strip()}%,"
+                    f"content.ilike.%{keyword.strip()}%,"
+                    f"related_ids.ilike.%{keyword.strip()}%"
+                )
+                .execute()
             )
-        ]
 
-        if not results.empty:
-            st.success(f"Found {len(results)} records")
+            results = response.data
 
-            for _, record in results.iterrows():
-                with st.expander(
-                    f"{record['record_id']} - {record['record_type']}"
-                ):
-                    st.write(record["content"])
-                    st.caption(
-                        f"Related IDs: {record['related_ids']}"
-                    )
-        else:
-            st.warning("No matching records found.")
+            if results:
+                st.success(f"Found {len(results)} records")
+
+                for record in results:
+                    with st.expander(
+                        f"{record['record_id']} - {record['record_type']}"
+                    ):
+                        st.write(record["content"])
+                        st.caption(
+                            f"Related IDs: {record['related_ids']}"
+                        )
+            else:
+                st.warning("No matching records found.")
+
+        except Exception as e:
+            st.error(f"Supabase search failed: {e}")
+
     else:
         st.warning("Please enter a search keyword.")
