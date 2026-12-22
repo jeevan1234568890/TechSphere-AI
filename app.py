@@ -409,17 +409,32 @@ keyword = st.text_input(
     placeholder="Enter a keyword (e.g. temperature)"
 )
 
+
 if st.button("🔍 Search Records"):
     if keyword.strip():
-        results = search_records(keyword.strip())
+        search_text = records[
+            ["record_id", "record_type", "content", "related_ids"]
+        ].fillna("").astype(str).agg(" ".join, axis=1)
 
-        if results:
+        results = records[
+            search_text.str.contains(
+                keyword.strip(),
+                case=False,
+                na=False
+            )
+        ]
+
+        if not results.empty:
             st.success(f"Found {len(results)} records")
 
-            for record in results:
-                with st.expander(f"{record[0]} - {record[1]}"):
-                    st.write(record[2])
-                    st.caption(f"Related IDs: {record[3]}")
+            for _, record in results.iterrows():
+                with st.expander(
+                    f"{record['record_id']} - {record['record_type']}"
+                ):
+                    st.write(record["content"])
+                    st.caption(
+                        f"Related IDs: {record['related_ids']}"
+                    )
         else:
             st.warning("No matching records found.")
     else:
