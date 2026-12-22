@@ -30,14 +30,13 @@ from modules.knowledge_store import (
 
 load_dotenv()
 
-SUPABASE_URL = st.secrets.get(
-    "SUPABASE_URL",
-    os.getenv("SUPABASE_URL", "")
-)
-SUPABASE_KEY = st.secrets.get(
-    "SUPABASE_SECRET_KEY",
-    os.getenv("SUPABASE_SECRET_KEY", "")
-)
+try:
+    SUPABASE_URL = st.secrets["SUPABASE_URL"]
+    SUPABASE_KEY = st.secrets["SUPABASE_SECRET_KEY"]
+
+except Exception:
+    SUPABASE_URL = os.getenv("SUPABASE_URL", "")
+    SUPABASE_KEY = os.getenv("SUPABASE_SECRET_KEY", "")
 
 if not SUPABASE_URL or not SUPABASE_KEY:
     st.error("Supabase credentials are missing.")
@@ -46,6 +45,28 @@ if not SUPABASE_URL or not SUPABASE_KEY:
 supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
 
 initialize_database()
+
+def retrieve_evidence(keyword, limit=10):
+    keyword = keyword.strip()
+
+    if not keyword:
+        return []
+
+    response = (
+        supabase.table("records")
+        .select("record_id, record_type, content, related_ids")
+        .or_(
+            f"record_id.ilike.%{keyword}%,"
+            f"record_type.ilike.%{keyword}%,"
+            f"content.ilike.%{keyword}%,"
+            f"related_ids.ilike.%{keyword}%"
+        )
+        .limit(limit)
+        .execute()
+    )
+
+    return response.data
+
 
 st.title("🚀 TechSphere AI")
 st.caption("AI-Enabled Engineering Lifecycle Management")
@@ -198,8 +219,6 @@ try:
                 st.write("Test Cases:", row["Test Cases"])
                 st.write("Test Results:", row["Test Results"])
 
-    st.divider()
-
     st.subheader("🤖 Ask TechSphere AI")
 
     question = st.text_input(
@@ -208,8 +227,12 @@ try:
     )
 
     if st.button("Analyze Question"):
+
         if question.strip():
+
             q = question.lower()
+
+            st.subheader("📊 Analysis Results")
 
             if "verified" in q or "complete" in q:
                 result = report[
@@ -241,16 +264,51 @@ try:
 
             else:
                 st.info(
-                    "Try asking about verified requirements, "
-                    "missing test cases, missing test results "
-                    "or missing designs."
+                    "No specific traceability rule matched this question."
                 )
+
+            st.subheader("📚 Retrieved Project Evidence")
+            st.success("Evidence retrieval section executed!")
+
+            try:
+                search_keyword = (
+                    "test" if "test" in q
+                    else "design" if "design" in q
+                    else "requirement" if "requirement" in q
+                    else question.strip()
+                )
+
+                evidence = retrieve_evidence(search_keyword)
+
+                if evidence:
+                    st.success(
+                        f"Retrieved {len(evidence)} evidence records."
+                    )
+
+                    for record in evidence:
+                        with st.expander(
+                            f"{record['record_id']} - "
+                            f"{record['record_type']}"
+                        ):
+                            st.write(record["content"])
+                            st.caption(
+                                f"Related IDs: {record['related_ids']}"
+                            )
+
+                else:
+                    st.warning("No matching evidence found.")
+
+            except Exception as e:
+                st.error(f"Evidence retrieval failed: {e}")
+
         else:
             st.warning("Please enter a question.")
 
-    st.divider()
+     
 
-    st.subheader("📥 Download Project Analysis")
+        st.divider()
+
+        st.subheader("📥 Download Project Analysis")
 
     csv_report = report.to_csv(index=False).encode("utf-8")
 
