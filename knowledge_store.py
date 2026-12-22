@@ -138,3 +138,28 @@ if __name__ == "__main__":
     print("\nDATABASE RECORDS:")
     for record in get_all_records():
         print(record)
+def sync_records_to_supabase(supabase):
+    records = get_all_records()
+
+    if not records:
+        print("No records found.")
+        return
+
+    data = [
+        {
+            "record_id": row[0],
+            "record_type": row[1],
+            "content": row[2],
+            "related_ids": row[3],
+            "version": row[4],
+            "project_id": None
+        }
+        for row in records
+    ]
+
+    response = supabase.table("records").upsert(
+        data,
+        on_conflict="record_id"
+    ).execute()
+
+    print(f"Synced {len(response.data)} records to Supabase.")

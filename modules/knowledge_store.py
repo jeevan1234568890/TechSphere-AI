@@ -2,7 +2,7 @@
 import sqlite3
 import csv
 from pathlib import Path
-
+from supabase import create_client
 BASE_DIR = Path(__file__).resolve().parent.parent
 DB_PATH = BASE_DIR / "data" / "techsphere.db"
 CSV_PATH = BASE_DIR / "data" / "records.csv"
@@ -138,3 +138,28 @@ if __name__ == "__main__":
     print("\nDATABASE RECORDS:")
     for record in get_all_records():
         print(record)
+def sync_records_to_supabase(supabase):
+    records = get_all_records()
+
+    if not records:
+        print("No records found in SQLite.")
+        return
+
+    data = []
+
+    for record in records:
+        data.append({
+            "record_id": record[0],
+            "record_type": record[1],
+            "content": record[2],
+            "related_ids": record[3],
+            "version": record[4],
+            "project_id": None
+        })
+
+    response = supabase.table("records").upsert(
+        data,
+        on_conflict="record_id"
+    ).execute()
+
+    print(f"Synced {len(response.data)} records to Supabase.")
