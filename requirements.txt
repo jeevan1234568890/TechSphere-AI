@@ -3,3 +3,5 @@ pandas
 plotly
 reportlab
 openpyxl
+supabase
+python-dotenv
