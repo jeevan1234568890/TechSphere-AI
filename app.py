@@ -3,6 +3,9 @@ import streamlit as st
 import pandas as pd
 import plotly.express as px
 import io
+import os
+from dotenv import load_dotenv
+from supabase import create_client
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4, landscape
 from reportlab.platypus import (
@@ -14,14 +17,25 @@ from modules.traceability import (
     load_records,
     analyze_traceability
 )
+
 from modules.knowledge_store import (
     initialize_database,
     save_project,
     get_all_projects,
-    get_project
+    get_project,
+    search_records,
+    get_all_records
 )
 
+load_dotenv()
+
+SUPABASE_URL = os.getenv("SUPABASE_URL")
+SUPABASE_KEY = os.getenv("SUPABASE_KEY")
+
+supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
+
 initialize_database()
+
 st.set_page_config(
     page_title="TechSphere AI",
     page_icon="🚀",
@@ -365,3 +379,32 @@ try:
 
 except Exception as e:
     st.error(f"Application error: {e}")
+# ==============================
+# KNOWLEDGE BASE SEARCH
+# ==============================
+
+st.divider()
+st.header("📚 Knowledge Base")
+
+st.write("Search project requirements, designs, test cases and results.")
+
+keyword = st.text_input(
+    "Search Knowledge Base",
+    placeholder="Enter a keyword (e.g. temperature)"
+)
+
+if st.button("🔍 Search Records"):
+    if keyword.strip():
+        results = search_records(keyword.strip())
+
+        if results:
+            st.success(f"Found {len(results)} records")
+
+            for record in results:
+                with st.expander(f"{record[0]} - {record[1]}"):
+                    st.write(record[2])
+                    st.caption(f"Related IDs: {record[3]}")
+        else:
+            st.warning("No matching records found.")
+    else:
+        st.warning("Please enter a search keyword.")
