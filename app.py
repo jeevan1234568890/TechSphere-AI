@@ -4,6 +4,7 @@ import pandas as pd
 import plotly.express as px
 import io
 import os
+from google import genai
 from dotenv import load_dotenv
 from supabase import create_client
 from reportlab.lib import colors
@@ -30,6 +31,21 @@ from modules.knowledge_store import (
 
 load_dotenv()
 
+# GEMINI CONFIGURATION
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+
+if not GEMINI_API_KEY:
+    try:
+        GEMINI_API_KEY = st.secrets["GEMINI_API_KEY"]
+    except Exception:
+        GEMINI_API_KEY = ""
+
+if GEMINI_API_KEY:
+    gemini_client = genai.Client(api_key=GEMINI_API_KEY)
+else:
+    gemini_client = None
+
+# EXISTING SUPABASE CONFIGURATION
 try:
     SUPABASE_URL = st.secrets["SUPABASE_URL"]
     SUPABASE_KEY = st.secrets["SUPABASE_SECRET_KEY"]
@@ -37,6 +53,7 @@ try:
 except Exception:
     SUPABASE_URL = os.getenv("SUPABASE_URL", "")
     SUPABASE_KEY = os.getenv("SUPABASE_SECRET_KEY", "")
+
 
 if not SUPABASE_URL or not SUPABASE_KEY:
     st.error("Supabase credentials are missing.")
