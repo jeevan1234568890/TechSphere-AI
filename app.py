@@ -441,9 +441,19 @@ try:
         ]
 
         
-        table_data = [
-            [Paragraph(str(col), styles["Normal"]) for col in columns]
-        ]
+        from reportlab.lib.styles import ParagraphStyle
+
+header_style = ParagraphStyle(
+    "TableHeader",
+    parent=styles["Normal"],
+    textColor=colors.white,
+    fontSize=7,
+    leading=9
+)
+
+table_data = [
+    [Paragraph(str(col), header_style) for col in columns]
+]
 
        
         for _, row in report.iterrows():
