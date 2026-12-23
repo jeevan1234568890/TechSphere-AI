@@ -502,21 +502,34 @@ try:
         )
 
         if gemini_analysis:
-            for line in gemini_analysis.splitlines():
-                clean_line = line.strip()
+                    from xml.sax.saxutils import escape
+        from reportlab.lib.styles import ParagraphStyle
+        from reportlab.lib.enums import TA_LEFT
 
-                if clean_line:
-                    safe_line = (
-                        clean_line
-                        .replace("&", "&amp;")
-                        .replace("<", "&lt;")
-                        .replace(">", "&gt;")
-                    )
+        pdf_ai_style = ParagraphStyle(
+            "AIAnalysis",
+            parent=styles["Normal"],
+            fontSize=8,
+            leading=12,
+            alignment=TA_LEFT,
+            wordWrap="CJK"
+        )
 
-                    elements.append(
-                        Paragraph(safe_line, styles["Normal"])
-                    )
-                    elements.append(Spacer(1, 4))
+        for line in gemini_analysis.splitlines():
+            clean_line = line.strip()
+
+            if clean_line:
+                clean_line = escape(clean_line)
+                clean_line = clean_line.replace("**", "")
+                clean_line = clean_line.replace("### ", "")
+                clean_line = clean_line.replace("## ", "")
+                clean_line = clean_line.replace("# ", "")
+                clean_line = clean_line.replace("* ", "• ")
+
+                elements.append(
+                    Paragraph(clean_line, pdf_ai_style)
+                )
+                elements.append(Spacer(1, 4))
         else:
             elements.append(
                 Paragraph(
