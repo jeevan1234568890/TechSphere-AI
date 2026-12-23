@@ -260,7 +260,7 @@ col2.metric("Invalid Evidence Links", len(invalid_links))
 
 if invalid_links:
     st.error("Invalid evidence links detected!")
-    st.dataframe(pd.DataFrame(invalid_links), use_container_width=True, hide_index=True)
+    st.table(pd.DataFrame(invalid_links).reset_index(drop=True))
 else:
     st.success("No invalid evidence links detected!")
 
@@ -315,282 +315,143 @@ else:
 # -----------------------------------------------------------------------------
 # ASK TECHSPHERE AI
 # -----------------------------------------------------------------------------
-
-# -----------------------------------------------------------------------------
-# ASK TECHSPHERE AI
-# -----------------------------------------------------------------------------
-
 st.subheader("🤖 Ask TechSphere AI")
-
 question = st.text_input(
     "Ask about your engineering project",
     placeholder="Which requirements have missing test results?"
 )
 
-if st.button("Analyze Question"):
-
+if st.button("Analyze Question", key="analyze_question"):
     if not question.strip():
         st.warning("Please enter a question.")
-
     else:
         q = question.lower()
+        req_match = re.search(r"\bREQ-\d+\b", question, re.IGNORECASE)
+        target_req = req_match.group(0).upper() if req_match else None
 
-        # Identify a specific requirement, if mentioned.
-        req_match = re.search(
-            r"\bREQ-\d+\b",
-            question,
-            re.IGNORECASE
-        )
+        # Start from the full traceability matrix, then apply the requested filter.
+        result = report.copy()
+        normalized_question = re.sub(r"[^a-z0-9\s-]", " ", q)
+        normalized_question = re.sub(r"\s+", " ", normalized_question).strip()
 
-        target_req = (
-            req_match.group(0).upper()
-            if req_match
-            else None
-        )
-
-        # Clear the previous Gemini result before a new analysis.
-        st.session_state.pop("gemini_analysis", None)
-        st.session_state.pop("gemini_question", None)
-
-        # ---------------------------------------------------------
-        # 1. FILTER REQUIREMENT DATA
-        # ---------------------------------------------------------
+        if "missing test result" in normalized_question or "missing test results" in normalized_question:
+            result = result[result["Test Results"].astype(str).str.strip().str.lower().isin(["missing", "none", "not available", ""]) ]
+            question_scope = "missing test results"
+        elif "missing test case" in normalized_question or "missing test cases" in normalized_question:
+            result = result[result["Test Cases"].astype(str).str.strip().str.lower().isin(["missing", "none", "not available", ""]) ]
+            question_scope = "missing test cases"
+        elif "missing design" in normalized_question or "missing designs" in normalized_question:
+            result = result[result["Design"].astype(str).str.strip().str.lower().isin(["missing", "none", "not available", ""]) ]
+            question_scope = "missing designs"
+        elif any(term in normalized_question for term in ["missing evidence", "incomplete", "gaps", "gap detected"]):
+            result = result[result["Status"].astype(str).str.upper().str.contains("GAP", na=False)]
+            question_scope = "all traceability gaps"
+        elif any(term in normalized_question for term in ["verified", "complete", "completed"]):
+            result = result[result["Status"].astype(str).str.upper() == "COMPLETE"]
+            question_scope = "complete requirements"
+        else:
+            question_scope = "all requirements"
 
         if target_req:
-            requirement_rows = report[
-                report["Requirement"].astype(str).str.upper()
-                == target_req
-            ].copy()
-        else:
-            requirement_rows = report.copy()
+            result = result[
+                result["Requirement"].astype(str).str.strip().str.upper() == target_req
+            ]
 
-        # Determine which missing artifact types were requested.
-        missing_columns = []
-
-        if "missing test case" in q:
-            missing_columns.append("Test Cases")
-
-        if "missing test result" in q:
-            missing_columns.append("Test Results")
-
-        if "missing design" in q:
-            missing_columns.append("Design")
-
-        # Build the Analysis Results table.
-        if target_req:
-            # Show the complete row for a specific requirement.
-            result = requirement_rows.copy()
-
-        elif missing_columns:
-            # Show requirements with any requested missing artifact.
-            missing_mask = False
-
-            for column in missing_columns:
-                missing_mask = missing_mask | (
-                    requirement_rows[column]
-                    .astype(str)
-                    .str.strip()
-                    .str.lower() == "missing"
-                )
-
-            result = requirement_rows[missing_mask].copy()
-
-        elif any(word in q for word in ["verified", "complete", "completed"]):
-            result = requirement_rows[
-                requirement_rows["Status"]
-                .astype(str)
-                .str.upper() == "COMPLETE"
-            ].copy()
-
-        else:
-            result = requirement_rows.copy()
-
-        # ---------------------------------------------------------
-        # 2. DISPLAY ANALYSIS RESULTS
-        # ---------------------------------------------------------
-
+        # The traceability matrix is authoritative for factual status. Build the
+        # answer in Python so an LLM cannot accidentally reuse an older REQ answer.
         st.subheader("📊 Analysis Results")
-
-        if not result.empty:
-            st.dataframe(
-                result,
-                use_container_width=True,
-                hide_index=True
-            )
-        else:
+        if result.empty:
             st.info(
-                "No matching requirements found for this question."
+                f"No requirements matched {target_req if target_req else 'the requested filter'}. "
+                "Check the requirement ID and uploaded/Supabase dataset."
             )
+            deterministic_answer = "No matching requirement rows were found in the current traceability matrix."
+        else:
+            st.table(result.reset_index(drop=True))
+            answer_lines = []
+            for _, row in result.iterrows():
+                req_id = clean_value(row["Requirement"])
+                missing_items = []
+                for column, label in [
+                    ("Design", "Design"),
+                    ("Test Cases", "Test case"),
+                    ("Test Results", "Test result"),
+                ]:
+                    value = clean_value(row[column])
+                    if value.lower() in {"missing", "none", "not available", ""}:
+                        missing_items.append(label)
+                if missing_items:
+                    answer_lines.append(
+                        f"**{req_id}:** Missing {', '.join(missing_items)}. "
+                        f"Current status: {clean_value(row['Status'])}."
+                    )
+                else:
+                    answer_lines.append(
+                        f"**{req_id}:** Design, test case and test result are linked. "
+                        f"Current status: {clean_value(row['Status'])}."
+                    )
+            deterministic_answer = "\n\n".join(answer_lines)
 
-        # ---------------------------------------------------------
-        # 3. RETRIEVE PROJECT EVIDENCE
-        # ---------------------------------------------------------
+        st.subheader("✅ Evidence-based Answer")
+        st.markdown(deterministic_answer)
 
         st.subheader("📚 Retrieved Project Evidence")
-
         try:
             artifact_ids = set()
-
-            # Use the complete target requirement row to retrieve
-            # all available linked evidence.
-            for _, target in requirement_rows.iterrows():
-
-                for column in [
-                    "Requirement",
-                    "Design",
-                    "Test Cases",
-                    "Test Results"
-                ]:
+            for _, target in result.iterrows():
+                for column in ["Requirement", "Design", "Test Cases", "Test Results"]:
                     value = clean_value(target[column])
-
-                    if value and value.lower() != "missing":
+                    if value and value.lower() not in {"missing", "none", "not available"}:
                         artifact_ids.add(value)
 
             evidence_by_id = {}
-
             for artifact_id in sorted(artifact_ids):
-
-                matching_records = retrieve_evidence(artifact_id)
-
-                for item in matching_records:
+                for item in retrieve_evidence(artifact_id):
                     evidence_by_id[item["record_id"]] = item
-
             evidence = list(evidence_by_id.values())
 
             if evidence:
-                st.success(
-                    f"Retrieved {len(evidence)} evidence records."
-                )
-
+                st.success(f"Retrieved {len(evidence)} evidence records.")
                 for item in evidence:
-
-                    with st.expander(
-                        f"{item['record_id']} - {item['record_type']}"
-                    ):
+                    with st.expander(f"{item['record_id']} - {item['record_type']}"):
                         st.write(item["content"])
-                        st.caption(
-                            f"Related IDs: {item['related_ids']}"
-                        )
-
+                        st.caption(f"Related IDs: {item['related_ids']}")
             else:
-                st.warning("No matching evidence found.")
+                st.warning("No matching evidence records were found for these report rows.")
 
-            # -----------------------------------------------------
-            # 4. GEMINI AI ANALYSIS
-            # -----------------------------------------------------
-
-            st.subheader("🧠 Gemini AI Analysis")
-
+            # Gemini is used only for general next-step guidance. Exact IDs and
+            # missing-artifact facts are always displayed from the deterministic report above.
+            st.subheader("🧠 Gemini AI Recommendations")
             if gemini_client is None:
-
-                st.warning(
-                    "Gemini API key is not configured."
-                )
-
+                st.info("Gemini is not configured. The evidence-based answer above is still available.")
             else:
+                recommendation_prompt = f"""You are TechSphere AI, an engineering lifecycle management assistant.
 
-                # Pass only the current requirement rows.
-                if not requirement_rows.empty:
-                    report_context = requirement_rows.to_string(
-                        index=False
-                    )
-                else:
-                    report_context = (
-                        "No matching requirement was found "
-                        "in the traceability report."
-                    )
+The application has already calculated the authoritative traceability result.
+User question: {question}
+Question category: {question_scope}
 
-                evidence_context = "\n".join(
-                    [
-                        (
-                            f"{item['record_id']} "
-                            f"({item['record_type']}): "
-                            f"{item['content']} | "
-                            f"Related IDs: {item['related_ids']}"
-                        )
-                        for item in evidence
-                    ]
-                ) if evidence else "No matching evidence found."
+Authoritative result:
+{result.to_string(index=False) if not result.empty else 'No matching rows.'}
 
-                target_context = (
-                    target_req
-                    if target_req
-                    else "No specific requirement selected"
-                )
+Retrieved evidence:
+{chr(10).join(f"{item['record_id']} ({item['record_type']}): {item['content']}" for item in evidence) if evidence else 'No linked evidence records retrieved.'}
 
-                prompt = f"""
-You are TechSphere AI, an engineering lifecycle
-management assistant.
-
-IMPORTANT: This is a NEW analysis. Do not reuse
-or refer to any previous response.
-
-CURRENT USER QUESTION:
-{question}
-
-TARGET REQUIREMENT:
-{target_context}
-
-CURRENT REQUIREMENT TRACEABILITY DATA:
-{report_context}
-
-CURRENT RETRIEVED PROJECT EVIDENCE:
-{evidence_context}
-
-STRICT INSTRUCTIONS:
-
-1. Analyse only the target requirement when one is specified.
-2. Use only the current traceability data and retrieved evidence.
-3. Treat the Requirement Traceability Matrix as the
-   primary source of truth.
-4. Check Design, Test Cases, and Test Results separately.
-5. Never describe an artifact as missing if its
-   corresponding report column contains an ID.
-6. Do not confuse a missing test result with a
-   missing design or test case.
-7. Identify exactly which artifacts are missing.
-8. Recommend corrective actions only for genuinely
-   missing artifacts.
-9. If the report and retrieved evidence are inconsistent,
-   clearly explain the inconsistency.
-10. Never invent IDs, documents, test cases, or results.
-11. Clearly state when information is unavailable.
-12. Do not discuss unrelated requirements.
-13. Base every conclusion on the current data above.
-
-Provide the response in a clear format with:
-- Requirement ID
-- Design status
-- Test case status
-- Test result status
-- Missing evidence
-- Recommended corrective actions
+Write only concise, practical next-step recommendations based on the missing artifact types.
+Do not repeat requirement IDs, do not introduce other requirement IDs, and do not restate the factual status.
+Do not claim that any evidence exists unless it appears above. If no action is possible from the supplied data, say so.
 """
-
                 response = gemini_client.models.generate_content(
                     model="gemini-3.5-flash-lite",
-                    contents=prompt,
+                    contents=recommendation_prompt,
                 )
-
-                answer = (
-                    response.text
-                    or "Gemini returned an empty response."
-                )
-
-                st.session_state["gemini_analysis"] = answer
+                recommendation = response.text or "No additional recommendations were returned."
+                st.markdown(recommendation, unsafe_allow_html=False)
+                st.session_state["gemini_analysis"] = recommendation
                 st.session_state["gemini_question"] = question
 
-                st.markdown(
-                    answer,
-                    unsafe_allow_html=False
-                )
-
         except Exception as exc:
-
-            st.error(
-                f"Evidence retrieval or Gemini analysis failed: {exc}"
-            )
-
+            st.error(f"Evidence retrieval or Gemini recommendations failed: {exc}")
 
 
 # -----------------------------------------------------------------------------
@@ -763,4 +624,3 @@ if st.button("🔍 Search Records"):
             st.error(f"Supabase search failed: {exc}")
     else:
         st.warning("Please enter a search keyword.")
-
