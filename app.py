@@ -315,6 +315,55 @@ try:
                 else:
                     st.warning("No matching evidence found.")
 
+                st.subheader("🧠 Gemini AI Analysis")
+
+                if gemini_client is None:
+                    st.warning("Gemini API key is not configured.")
+                else:
+                    try:
+                        report_context = report.to_string(index=False)
+
+                        evidence_context = "\n".join(
+                            [
+                                f"{r['record_id']} ({r['record_type']}): "
+                                f"{r['content']} | Related IDs: {r['related_ids']}"
+                                for r in evidence
+                            ]
+                        ) if evidence else "No matching evidence found."
+
+                        prompt = f"""
+                        You are TechSphere AI, an engineering lifecycle
+                        management assistant.
+
+                        User question:
+                        {question}
+
+                        Traceability report:
+                        {report_context}
+
+                        Retrieved project evidence:
+                        {evidence_context}
+
+                        Instructions:
+                        1. Answer using the provided project data.
+                        2. Identify incomplete requirements and missing evidence.
+                        3. Explain the gaps clearly.
+                        4. Recommend practical corrective actions.
+                        5. Do not invent facts or claim missing evidence exists.
+                        6. Clearly mention when information is unavailable.
+                        """
+
+                        response = gemini_client.models.generate_content(
+                            model="gemini-3.5-flash-lite",
+                            contents=prompt
+                        )
+
+                        st.markdown(response.text)
+
+                    except Exception as gemini_error:
+                        st.error(f"Gemini analysis failed: {gemini_error}")
+
+
             except Exception as e:
                 st.error(f"Evidence retrieval failed: {e}")
 
