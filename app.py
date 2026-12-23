@@ -161,6 +161,71 @@ try:
 
     # Analyse uploaded data
     report = analyze_traceability(records)
+        # Automatic Evidence Link Validation
+    st.subheader("🔍 Evidence Link Validation")
+
+    known_ids = set(records["record_id"].astype(str).str.strip())
+
+    invalid_links = []
+    valid_links = 0
+
+    for _, record in records.iterrows():
+        source_id = str(record["record_id"]).strip()
+        source_type = str(record["record_type"]).lower().strip()
+
+        related_value = str(record["related_ids"]).strip()
+
+        if related_value.lower() in ["", "empty", "none", "nan"]:
+            continue
+
+        linked_ids = [
+            item.strip()
+            for item in related_value.split(",")
+            if item.strip()
+        ]
+
+        for linked_id in linked_ids:
+            if linked_id not in known_ids:
+                invalid_links.append({
+                    "Source": source_id,
+                    "Invalid Link": linked_id,
+                    "Issue": "Referenced artifact does not exist"
+                })
+                continue
+
+            target_type = str(
+                records.loc[
+                    records["record_id"].astype(str).str.strip() == linked_id,
+                    "record_type"
+                ].iloc[0]
+            ).lower().strip()
+
+            allowed_types = {
+                "requirement": ["design", "test_case", "test_result"],
+                "design": ["requirement"],
+                "test_case": ["requirement"],
+                "test_result": ["test_case"]
+            }
+
+            if target_type not in allowed_types.get(source_type, []):
+                invalid_links.append({
+                    "Source": source_id,
+                    "Invalid Link": linked_id,
+                    "Issue": "Incorrect artifact relationship"
+                })
+            else:
+                valid_links += 1
+
+    col1, col2 = st.columns(2)
+
+    col1.metric("Valid Evidence Links", valid_links)
+    col2.metric("Invalid Evidence Links", len(invalid_links))
+
+    if invalid_links:
+        st.error("Invalid evidence links detected!")
+        st.dataframe(pd.DataFrame(invalid_links), use_container_width=True)
+    else:
+        st.success("No invalid evidence links detected!")
 
     total = len(records)
     requirements = len(
