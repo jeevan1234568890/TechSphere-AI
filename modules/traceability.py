@@ -87,11 +87,13 @@ def analyze_traceability(df):
         if tests.empty or len(test_results) < len(tests):
             issues.append("Missing test result")
 
+        design_ids = designs["record_id"].tolist() if "record_id" in designs.columns else []
+        test_ids = tests["record_id"].tolist() if "record_id" in tests.columns else []
         report.append({
             "Requirement": req_id,
             "Description": req["content"],
-            "Design": ", ".join(designs["record_id"].tolist()) or "Missing",
-            "Test Cases": ", ".join(tests["record_id"].tolist()) or "Missing",
+            "Design": ", ".join(design_ids) or "Missing",
+            "Test Cases": ", ".join(test_ids) or "Missing",
             "Test Results": ", ".join(test_results) or "Missing",
             "Status": "COMPLETE" if not issues else "GAP DETECTED",
             "Issues": ", ".join(issues) or "None"
@@ -101,7 +103,7 @@ def analyze_traceability(df):
 
 
 if __name__ == "__main__":
-    result = analyze_traceability()
+    result = analyze_traceability(load_records())
     print("\nTECHSPHERE AI - TRACEABILITY REPORT")
     print("=" * 60)
     print(result.to_string(index=False))
