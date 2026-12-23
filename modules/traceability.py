@@ -78,7 +78,11 @@ def analyze_traceability(df):
             linked_results = get_linked_records(
                 df, test["record_id"], "test_result"
             )
-            test_results.extend(linked_results["record_id"].tolist())
+
+            if not linked_results.empty:
+                test_results.extend(
+                    linked_results["record_id"].tolist()
+                )
 
         if tests.empty or len(test_results) < len(tests):
             issues.append("Missing test result")
