@@ -127,7 +127,6 @@ uploaded_file = st.sidebar.file_uploader(
 )
 
 try:
-    # Load uploaded or default dataset
     if uploaded_file is not None:
         if uploaded_file.name.endswith(".csv"):
             records = pd.read_csv(uploaded_file).fillna("")
@@ -137,8 +136,14 @@ try:
         st.sidebar.success("Dataset uploaded successfully!")
 
     else:
-        records = load_records()
-        st.sidebar.info("Using default project dataset")
+        response = (
+            supabase.table("records")
+            .select("record_id, record_type, related_ids, content")
+            .execute()
+        )
+
+        records = pd.DataFrame(response.data).fillna("")
+        st.sidebar.success("Using live Supabase dataset")
 
     # Validate columns
     required_columns = [
@@ -165,6 +170,7 @@ try:
     st.subheader("🔍 Evidence Link Validation")
 
     known_ids = set(records["record_id"].astype(str).str.strip())
+    
 
     invalid_links = []
     valid_links = 0
@@ -214,8 +220,39 @@ try:
                     "Issue": "Incorrect artifact relationship"
                 })
             else:
-                valid_links += 1
+                reciprocal_pairs = {
+                    ("requirement", "design"),
+                    ("design", "requirement"),
+                    ("requirement", "test_case"),
+                    ("test_case", "requirement")
+                }
 
+                if (source_type, target_type) in reciprocal_pairs:
+
+                    target_related_value = str(
+                        records.loc[
+                            records["record_id"].astype(str).str.strip() == linked_id,
+                            "related_ids"
+                        ].iloc[0]
+                    ).strip()
+
+                    target_linked_ids = [
+                        item.strip()
+                        for item in target_related_value.split(",")
+                        if item.strip()
+                    ]
+
+                    if source_id not in target_linked_ids:
+                        invalid_links.append({
+                            "Source": source_id,
+                            "Invalid Link": linked_id,
+                            "Issue": "Missing reverse relationship"
+                        })
+                    else:
+                        valid_links += 1
+
+                else:
+                    valid_links += 1
     col1, col2 = st.columns(2)
 
     col1.metric("Valid Evidence Links", valid_links)
