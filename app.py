@@ -344,13 +344,16 @@ try:
                         Retrieved project evidence:
                         {evidence_context}
 
-                        Instructions:
-                        1. Answer using the provided project data.
-                        2. Identify incomplete requirements and missing evidence.
-                        3. Explain the gaps clearly.
-                        4. Recommend practical corrective actions.
-                        5. Do not invent facts or claim missing evidence exists.
-                        6. Clearly mention when information is unavailable.
+                                                Instructions:
+                        1. Treat the Requirement Traceability Matrix as the primary source of truth.
+                        2. Check the Design, Test Cases, and Test Results columns separately for each requirement.
+                        3. Never describe an artifact as missing if its corresponding column contains an ID.
+                        4. Do not confuse a missing test result with a missing design or test case.
+                        5. Identify incomplete requirements and explain their exact missing evidence.
+                        6. Recommend corrective actions only for artifacts that are actually missing.
+                        7. If the report and retrieved evidence appear inconsistent, clearly mention the inconsistency.
+                        8. Do not invent IDs, documents, test cases, or test results.
+                        9. Clearly state when information is unavailable.
                         """
 
                         response = gemini_client.models.generate_content(
