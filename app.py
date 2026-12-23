@@ -12,7 +12,7 @@ from reportlab.lib.pagesizes import A4, landscape
 from reportlab.platypus import (
     SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
 )
-from reportlab.lib.styles import getSampleStyleSheet
+from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 
 from modules.traceability import (
     load_records,
@@ -508,7 +508,6 @@ try:
         gemini_analysis = st.session_state.get("gemini_analysis", "")
 
         from xml.sax.saxutils import escape
-        from reportlab.lib.styles import ParagraphStyle
         from reportlab.lib.enums import TA_LEFT
 
         elements.append(Spacer(1, 15))
