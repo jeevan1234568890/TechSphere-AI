@@ -495,16 +495,17 @@ try:
                 )
                 elements.append(Spacer(1, 5))
 
+        
         gemini_analysis = st.session_state.get("gemini_analysis", "")
+
+        from xml.sax.saxutils import escape
+        from reportlab.lib.styles import ParagraphStyle
+        from reportlab.lib.enums import TA_LEFT
+
         elements.append(Spacer(1, 15))
         elements.append(
             Paragraph("Gemini AI Analysis", styles["Heading2"])
         )
-
-        if gemini_analysis:
-                    from xml.sax.saxutils import escape
-        from reportlab.lib.styles import ParagraphStyle
-        from reportlab.lib.enums import TA_LEFT
 
         pdf_ai_style = ParagraphStyle(
             "AIAnalysis",
@@ -515,21 +516,21 @@ try:
             wordWrap="CJK"
         )
 
-        for line in gemini_analysis.splitlines():
-            clean_line = line.strip()
+        if gemini_analysis and gemini_analysis.strip():
+            for line in gemini_analysis.splitlines():
+                clean_line = line.strip()
 
-            if clean_line:
-                clean_line = escape(clean_line)
-                clean_line = clean_line.replace("**", "")
-                clean_line = clean_line.replace("### ", "")
-                clean_line = clean_line.replace("## ", "")
-                clean_line = clean_line.replace("# ", "")
-                clean_line = clean_line.replace("* ", "• ")
+                if clean_line:
+                    clean_line = clean_line.replace("**", "")
+                    clean_line = clean_line.replace("### ", "")
+                    clean_line = clean_line.replace("## ", "")
+                    clean_line = clean_line.replace("# ", "")
+                    clean_line = clean_line.replace("* ", "• ")
 
-                elements.append(
-                    Paragraph(clean_line, pdf_ai_style)
-                )
-                elements.append(Spacer(1, 4))
+                    elements.append(
+                        Paragraph(escape(clean_line), pdf_ai_style)
+                    )
+                    elements.append(Spacer(1, 4))
         else:
             elements.append(
                 Paragraph(
@@ -537,6 +538,7 @@ try:
                     styles["Normal"]
                 )
             )
+
         doc.build(elements)
         buffer.seek(0)
 
