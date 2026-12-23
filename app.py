@@ -367,11 +367,22 @@ if st.button("Analyze Question", key="analyze_question"):
             )
             deterministic_answer = "No matching requirement rows were found in the current traceability matrix."
         else:
-            st.dataframe(
-                result.reset_index(drop=True),
-                use_container_width=True,
-                hide_index=True
-            )
+            for _, row in result.iterrows():
+                with st.container(border=True):
+                    st.markdown(f"### {clean_value(row['Requirement'])}")
+                    st.write("**Description:**", clean_value(row["Description"]))
+
+                col1, col2 = st.columns(2)
+
+                with col1:
+                    st.write("**Design:**", clean_value(row["Design"]))
+                    st.write("**Test Cases:**", clean_value(row["Test Cases"]))
+
+                with col2:
+                    st.write("**Test Results:**", clean_value(row["Test Results"]))
+                    st.write("**Status:**", clean_value(row["Status"]))
+
+                st.write("**Issues:**", clean_value(row["Issues"]))
             answer_lines = []
             for _, row in result.iterrows():
                 req_id = clean_value(row["Requirement"])
