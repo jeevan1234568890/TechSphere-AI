@@ -63,7 +63,8 @@ supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
 
 initialize_database()
 
-def retrieve_evidence(keyword, limit=10):
+
+def retrieve_evidence(keyword, limit=50):
     keyword = keyword.strip()
 
     if not keyword:
@@ -72,17 +73,13 @@ def retrieve_evidence(keyword, limit=10):
     response = (
         supabase.table("records")
         .select("record_id, record_type, content, related_ids")
-        .or_(
-            f"record_id.ilike.%{keyword}%,"
-            f"record_type.ilike.%{keyword}%,"
-            f"content.ilike.%{keyword}%,"
-            f"related_ids.ilike.%{keyword}%"
-        )
+        .eq("record_id", keyword)
         .limit(limit)
         .execute()
     )
 
     return response.data
+
 
 
 st.title("🚀 TechSphere AI")
@@ -288,14 +285,45 @@ try:
             st.success("Evidence retrieval section executed!")
 
             try:
-                search_keyword = (
-                    "test" if "test" in q
-                    else "design" if "design" in q
-                    else "requirement" if "requirement" in q
-                    else question.strip()
-                )
+                
+                # Identify requirements relevant to the user's question
+                if "missing test result" in q:
+                    target_rows = report[
+                        report["Test Results"].astype(str).str.lower() == "missing"
+                    ]
+                elif "missing test case" in q:
+                    target_rows = report[
+                        report["Test Cases"].astype(str).str.lower() == "missing"
+                    ]
+                elif "missing design" in q:
+                    target_rows = report[
+                        report["Design"].astype(str).str.lower() == "missing"
+                    ]
+                else:
+                    target_rows = report
 
-                evidence = retrieve_evidence(search_keyword)
+                # Retrieve evidence using actual artifact IDs
+                artifact_ids = set()
+
+                for _, target in target_rows.iterrows():
+                    for column in [
+                        "Requirement", "Design", "Test Cases", "Test Results"
+                    ]:
+                        value = str(target[column]).strip()
+
+                        if value and value.lower() != "missing":
+                            artifact_ids.add(value)
+
+                evidence_by_id = {}
+
+                for artifact_id in sorted(artifact_ids):
+                    matching_records = retrieve_evidence(artifact_id)
+
+                    for record in matching_records:
+                        evidence_by_id[record["record_id"]] = record
+
+                evidence = list(evidence_by_id.values())
+
 
                 if evidence:
                     st.success(
