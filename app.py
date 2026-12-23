@@ -358,6 +358,9 @@ try:
                             contents=prompt
                         )
 
+                        st.session_state["gemini_analysis"] = response.text or ""
+                        st.session_state["gemini_question"] = question
+
                         st.markdown(response.text)
 
                     except Exception as gemini_error:
@@ -439,17 +442,19 @@ try:
             [Paragraph(str(col), styles["Normal"]) for col in columns]
         ]
 
+       
         for _, row in report.iterrows():
             table_data.append([
                 Paragraph(str(row[col]), styles["Normal"])
                 for col in columns
             ])
 
-            table = Table(
-                table_data,
-                repeatRows=1,
-                colWidths=[65, 155, 75, 75, 75, 75, 120]
-            )
+        table = Table(
+            table_data,
+            repeatRows=1,
+            colWidths=[65, 155, 75, 75, 75, 75, 120]
+        )
+
 
         table.setStyle(TableStyle([
             ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#263B5A")),
@@ -487,6 +492,35 @@ try:
                 )
                 elements.append(Spacer(1, 5))
 
+        gemini_analysis = st.session_state.get("gemini_analysis", "")
+        elements.append(Spacer(1, 15))
+        elements.append(
+            Paragraph("Gemini AI Analysis", styles["Heading2"])
+        )
+
+        if gemini_analysis:
+            for line in gemini_analysis.splitlines():
+                clean_line = line.strip()
+
+                if clean_line:
+                    safe_line = (
+                        clean_line
+                        .replace("&", "&amp;")
+                        .replace("<", "&lt;")
+                        .replace(">", "&gt;")
+                    )
+
+                    elements.append(
+                        Paragraph(safe_line, styles["Normal"])
+                    )
+                    elements.append(Spacer(1, 4))
+        else:
+            elements.append(
+                Paragraph(
+                    "No Gemini analysis available. Run Ask TechSphere AI first.",
+                    styles["Normal"]
+                )
+            )
         doc.build(elements)
         buffer.seek(0)
 
