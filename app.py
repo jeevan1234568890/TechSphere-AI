@@ -494,7 +494,7 @@ try:
                         st.session_state["gemini_analysis"] = response.text or ""
                         st.session_state["gemini_question"] = question
 
-                        st.markdown(response.text)
+                        st.markdown(response.text or "", unsafe_allow_html=False)
 
                     except Exception as gemini_error:
                         st.error(f"Gemini analysis failed: {gemini_error}")
