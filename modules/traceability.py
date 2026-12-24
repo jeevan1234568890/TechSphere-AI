@@ -1,9 +1,11 @@
-
 import pandas as pd
 from pathlib import Path
 
+from modules.knowledge_store import get_test_executions
+
 
 DATA_FILE = Path(__file__).resolve().parent.parent / "records.csv"
+
 
 def load_records():
     """Load engineering records from CSV."""
@@ -46,13 +48,14 @@ def get_linked_records(df, record_id, record_type):
 
 def analyze_traceability(df):
     df = df.fillna("")
+
     normalized_types = (
-    df["record_type"]
-    .astype(str)
-    .str.strip()
-    .str.lower()
-    .str.replace(r"[\s-]+", "_", regex=True)
-)
+        df["record_type"]
+        .astype(str)
+        .str.strip()
+        .str.lower()
+        .str.replace(r"[\s-]+", "_", regex=True)
+    )
 
     requirements = df[normalized_types == "requirement"]
 
@@ -73,10 +76,14 @@ def analyze_traceability(df):
             issues.append("Missing test case")
 
         test_results = []
+        execution_results = []
 
         for _, test in tests.iterrows():
+            test_case_id = test["record_id"]
+
+            # Retrieve formal test result records.
             linked_results = get_linked_records(
-                df, test["record_id"], "test_result"
+                df, test_case_id, "test_result"
             )
 
             if not linked_results.empty:
@@ -84,17 +91,54 @@ def analyze_traceability(df):
                     linked_results["record_id"].tolist()
                 )
 
+            # Executions are returned newest first.
+            executions = get_test_executions(test_case_id)
+
+            if executions:
+                latest_execution = executions[0]
+                latest_status = str(latest_execution[2]).strip().upper()
+
+                for execution in executions:
+                    execution_id = execution[0]
+                    status = execution[2]
+                    actual_result = execution[3]
+                    executed_at = execution[4]
+
+                    execution_results.append(
+                        f"{test_case_id}: {status} "
+                        f"(Execution #{execution_id}; {executed_at}) "
+                        f"- {actual_result}"
+                    )
+
+                # The latest execution controls the current execution outcome.
+                if latest_status == "FAIL":
+                    issues.append(
+                        f"Latest test execution failed: {test_case_id}"
+                    )
+
         if tests.empty or len(test_results) < len(tests):
             issues.append("Missing test result")
 
-        design_ids = designs["record_id"].tolist() if "record_id" in designs.columns else []
-        test_ids = tests["record_id"].tolist() if "record_id" in tests.columns else []
+        design_ids = (
+            designs["record_id"].tolist()
+            if "record_id" in designs.columns else []
+        )
+
+        test_ids = (
+            tests["record_id"].tolist()
+            if "record_id" in tests.columns else []
+        )
+
         report.append({
             "Requirement": req_id,
             "Description": req["content"],
             "Design": ", ".join(design_ids) or "Missing",
             "Test Cases": ", ".join(test_ids) or "Missing",
             "Test Results": ", ".join(test_results) or "Missing",
+            "Execution Results": (
+                " | ".join(execution_results)
+                if execution_results else "No executions recorded"
+            ),
             "Status": "COMPLETE" if not issues else "GAP DETECTED",
             "Issues": ", ".join(issues) or "None"
         })
