@@ -133,7 +133,8 @@ else:
 
 st.sidebar.header("📂 Project Upload")
 uploaded_file = st.sidebar.file_uploader(
-    "Upload Engineering Dataset", type=["csv", "xlsx"]
+    "Upload Engineering Dataset",
+    type=["csv", "xlsx", "pdf"]
 )
 
 
