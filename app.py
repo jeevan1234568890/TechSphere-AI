@@ -142,11 +142,34 @@ uploaded_file = st.sidebar.file_uploader(
 # -----------------------------------------------------------------------------
 try:
     if uploaded_file is not None:
-        if uploaded_file.name.lower().endswith(".csv"):
+        file_name = uploaded_file.name.lower()
+
+        if file_name.endswith(".csv"):
+            uploaded_file.seek(0)
             records = pd.read_csv(uploaded_file).fillna("")
+            st.sidebar.success("CSV dataset uploaded successfully!")
+
+        elif file_name.endswith(".xlsx"):
+            uploaded_file.seek(0)
+            records = pd.read_excel(uploaded_file, engine="openpyxl").fillna("")
+            st.sidebar.success("Excel dataset uploaded successfully!")
+
+        elif file_name.endswith(".pdf"):
+            # The PDF text is extracted above. Use structured Supabase records
+            # for traceability analysis until PDF-to-record mapping is implemented.
+            response = (
+                supabase.table("records")
+                .select("record_id, record_type, related_ids, content")
+                .execute()
+            )
+            records = pd.DataFrame(response.data or []).fillna("")
+            st.sidebar.success(
+                "PDF text extracted. Using the live Supabase dataset for traceability."
+            )
+
         else:
-            records = pd.read_excel(uploaded_file).fillna("")
-        st.sidebar.success("Dataset uploaded successfully!")
+            st.error("Unsupported file format. Upload a CSV, XLSX or PDF file.")
+            st.stop()
     else:
         response = (
             supabase.table("records")

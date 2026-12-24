@@ -6,3 +6,4 @@ openpyxl
 supabase
 python-dotenv
 google-genai
+pypdf
