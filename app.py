@@ -20,6 +20,8 @@ from modules.knowledge_store import (
     initialize_database,
     save_project,
     get_all_projects,
+    save_test_execution,
+    get_test_executions,
 )
 
 
@@ -166,7 +168,7 @@ try:
 
     expected_report_columns = [
         "Requirement", "Description", "Design", "Test Cases",
-        "Test Results", "Status", "Issues"
+        "Test Results", "Execution Results", "Status", "Issues"
     ]
     missing_report_columns = [
         col for col in expected_report_columns if col not in report.columns
@@ -312,6 +314,92 @@ else:
             st.write("Test Results:", row["Test Results"])
 
 
+
+# -----------------------------------------------------------------------------
+# TEST EXECUTION RECORDING
+# -----------------------------------------------------------------------------
+st.divider()
+st.subheader("🧪 Test Execution Recording")
+
+test_cases = records[
+    records["record_type"]
+    .astype(str)
+    .str.strip()
+    .str.lower()
+    .str.replace(r"[\s-]+", "_", regex=True)
+    == "test_case"
+]
+
+test_case_ids = (
+    test_cases["record_id"]
+    .astype(str)
+    .str.strip()
+    .drop_duplicates()
+    .tolist()
+)
+
+if not test_case_ids:
+    st.warning("No test cases are available in the current dataset.")
+else:
+    with st.form("test_execution_form"):
+        selected_test_case = st.selectbox(
+            "Test Case ID",
+            options=test_case_ids
+        )
+
+        execution_status = st.selectbox(
+            "Execution Status",
+            options=["PASS", "FAIL"]
+        )
+
+        actual_result = st.text_area(
+            "Actual Result",
+            placeholder="Describe the actual test execution result..."
+        )
+
+        submitted = st.form_submit_button("Save Test Execution")
+
+        if submitted:
+            try:
+                execution_id = save_test_execution(
+                    selected_test_case,
+                    execution_status,
+                    actual_result
+                )
+                st.success(
+                    f"Execution #{execution_id} recorded successfully!"
+                )
+                st.rerun()
+            except ValueError as exc:
+                st.error(str(exc))
+            except Exception as exc:
+                st.error(f"Could not save execution: {exc}")
+
+st.subheader("📋 Recorded Test Executions")
+
+try:
+    executions = get_test_executions()
+
+    if executions:
+        execution_df = pd.DataFrame(
+            executions,
+            columns=[
+                "Execution ID",
+                "Test Case ID",
+                "Status",
+                "Actual Result",
+                "Executed At",
+            ],
+        )
+        st.dataframe(
+            execution_df,
+            use_container_width=True,
+            hide_index=True
+        )
+    else:
+        st.info("No test executions have been recorded yet.")
+except Exception as exc:
+    st.error(f"Could not retrieve test executions: {exc}")
 # -----------------------------------------------------------------------------
 # ASK TECHSPHERE AI
 # -----------------------------------------------------------------------------
@@ -494,7 +582,7 @@ def generate_pdf_report() -> bytes:
 
     columns = [
         "Requirement", "Description", "Design", "Test Cases",
-        "Test Results", "Status", "Issues",
+        "Test Results", "Execution Results", "Status", "Issues",
     ]
     header_style = ParagraphStyle(
         "TableHeader", parent=styles["Normal"], textColor=colors.white,
@@ -513,7 +601,7 @@ def generate_pdf_report() -> bytes:
 
     table = Table(
         table_data, repeatRows=1,
-        colWidths=[65, 155, 75, 75, 75, 75, 120],
+        colWidths=[55, 125, 60, 65, 65, 150, 60, 100],
     )
     table.setStyle(TableStyle([
         ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#263B5A")),
