@@ -1,4 +1,5 @@
 import io
+import json
 import os
 import re
 from xml.sax.saxutils import escape
@@ -8,6 +9,7 @@ import plotly.express as px
 import streamlit as st
 from dotenv import load_dotenv
 from google import genai
+from pypdf import PdfReader
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_LEFT
 from reportlab.lib.pagesizes import A4, landscape
@@ -141,6 +143,8 @@ uploaded_file = st.sidebar.file_uploader(
 # -----------------------------------------------------------------------------
 # LOAD AND VALIDATE DATA
 # -----------------------------------------------------------------------------
+extracted_pdf_text = ""
+
 try:
     if uploaded_file is not None:
         file_name = uploaded_file.name.lower()
@@ -156,17 +160,26 @@ try:
             st.sidebar.success("Excel dataset uploaded successfully!")
 
         elif file_name.endswith(".pdf"):
-            # The PDF text is extracted above. Use structured Supabase records
-            # for traceability analysis until PDF-to-record mapping is implemented.
+            uploaded_file.seek(0)
+            pdf_reader = PdfReader(uploaded_file)
+            extracted_pdf_text = "\n".join(
+                page.extract_text() or "" for page in pdf_reader.pages
+            ).strip()
+
+            if extracted_pdf_text:
+                st.sidebar.success("PDF text extracted successfully.")
+            else:
+                st.sidebar.warning(
+                    "The PDF contains no extractable text. Scanned PDFs may need OCR."
+                )
+
+            # Keep the existing traceability workflow based on structured records.
             response = (
                 supabase.table("records")
                 .select("record_id, record_type, related_ids, content")
                 .execute()
             )
             records = pd.DataFrame(response.data or []).fillna("")
-            st.sidebar.success(
-                "PDF text extracted. Using the live Supabase dataset for traceability."
-            )
 
         else:
             st.error("Unsupported file format. Upload a CSV, XLSX or PDF file.")
@@ -207,6 +220,114 @@ try:
 except Exception as exc:
     st.error(f"Dataset loading or traceability analysis failed: {exc}")
     st.stop()
+
+
+# -----------------------------------------------------------------------------
+# DAY 2 - TASK 11: REQUIREMENT IDENTIFICATION AND CLASSIFICATION
+# -----------------------------------------------------------------------------
+if uploaded_file is not None and uploaded_file.name.lower().endswith(".pdf"):
+    st.divider()
+    st.subheader("🧩 Identify and Classify Engineering Requirements")
+
+    if extracted_pdf_text:
+        st.caption(
+            "Analyze requirements found in the uploaded PDF. "
+            "This does not modify the existing Supabase records or traceability matrix."
+        )
+
+        if st.button(
+            "Identify & Classify Requirements",
+            key="identify_pdf_requirements",
+        ):
+            if gemini_client is None:
+                st.error(
+                    "Gemini is not configured. Add GEMINI_API_KEY to Streamlit secrets."
+                )
+            else:
+                requirement_prompt = f"""You are an engineering requirements analyst.
+Read the engineering document below and identify every explicit engineering
+requirement. Do not invent requirements or IDs.
+
+Return ONLY valid JSON: an array of objects with exactly these keys:
+- requirement_id: the exact ID stated in the document, or "Not specified"
+- requirement: a concise statement faithful to the document
+- category: one of "Functional", "Non-Functional", "Performance",
+  "Safety", "Security", "Reliability", "Usability", "Interface",
+  "Constraint", or "Other"
+- rationale: a short explanation for the category
+
+Rules:
+- Separate distinct requirements.
+- Do not classify design descriptions, test procedures, or examples as
+  requirements unless they state an actual requirement.
+- Preserve numeric thresholds and units.
+- If no explicit requirements are found, return [].
+- Do not include Markdown fences or any text outside the JSON array.
+
+DOCUMENT TEXT:
+{extracted_pdf_text[:30000]}
+"""
+                try:
+                    with st.spinner("Analyzing the PDF for engineering requirements..."):
+                        ai_response = gemini_client.models.generate_content(
+                            model="gemini-3.5-flash-lite",
+                            contents=requirement_prompt,
+                        )
+
+                    raw_response = (ai_response.text or "").strip()
+                    raw_response = re.sub(
+                        r"^```(?:json)?\s*|\s*```$",
+                        "",
+                        raw_response,
+                        flags=re.IGNORECASE,
+                    ).strip()
+                    parsed_requirements = json.loads(raw_response)
+
+                    if not isinstance(parsed_requirements, list):
+                        raise ValueError("Gemini returned an unexpected response format.")
+
+                    required_keys = {
+                        "requirement_id", "requirement", "category", "rationale"
+                    }
+                    clean_requirements = []
+                    for item in parsed_requirements:
+                        if not isinstance(item, dict):
+                            continue
+                        if not required_keys.issubset(item.keys()):
+                            continue
+                        clean_requirements.append({
+                            "Requirement ID": str(item["requirement_id"]).strip(),
+                            "Requirement": str(item["requirement"]).strip(),
+                            "Category": str(item["category"]).strip(),
+                            "Classification Rationale": str(item["rationale"]).strip(),
+                        })
+
+                    st.session_state["identified_pdf_requirements"] = clean_requirements
+                    st.session_state["identified_pdf_source"] = uploaded_file.name
+
+                except json.JSONDecodeError:
+                    st.error(
+                        "Gemini returned an unreadable result. Please try the analysis again."
+                    )
+                except Exception as exc:
+                    st.error(f"Requirement identification failed: {exc}")
+
+        saved_source = st.session_state.get("identified_pdf_source")
+        saved_requirements = st.session_state.get("identified_pdf_requirements")
+        if saved_source == uploaded_file.name and saved_requirements is not None:
+            if saved_requirements:
+                st.success(
+                    f"Identified {len(saved_requirements)} engineering requirement(s)."
+                )
+                st.dataframe(
+                    pd.DataFrame(saved_requirements),
+                    use_container_width=True,
+                    hide_index=True,
+                )
+            else:
+                st.info("No explicit engineering requirements were identified.")
+    else:
+        st.info("Upload a text-based PDF to identify and classify its requirements.")
 
 
 # -----------------------------------------------------------------------------
