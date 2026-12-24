@@ -20,8 +20,6 @@ from modules.knowledge_store import (
     initialize_database,
     save_project,
     get_all_projects,
-    save_test_execution,
-    get_test_executions,
 )
 
 
@@ -301,88 +299,6 @@ st.plotly_chart(fig, use_container_width=True)
 st.subheader("📋 Requirement Traceability Matrix")
 st.dataframe(report, use_container_width=True, hide_index=True)
 
-
-# -----------------------------------------------------------------------------
-# TEST EXECUTION RECORDING
-# -----------------------------------------------------------------------------
-st.divider()
-st.subheader("🧪 Test Execution Recording")
-
-normalized_record_types = (
-    records["record_type"]
-    .astype(str)
-    .str.strip()
-    .str.lower()
-    .str.replace(r"[\\s-]+", "_", regex=True)
-)
-test_case_ids = sorted(
-    records.loc[
-        normalized_record_types == "test_case", "record_id"
-    ].astype(str).str.strip().unique().tolist()
-)
-test_case_ids = [test_id for test_id in test_case_ids if test_id]
-
-if not test_case_ids:
-    st.info("No test cases are available in the current dataset.")
-else:
-    with st.form("test_execution_form"):
-        selected_test_case = st.selectbox(
-            "Select Test Case",
-            options=test_case_ids,
-        )
-        execution_status = st.selectbox(
-            "Execution Status",
-            options=["PASS", "FAIL"],
-        )
-        actual_result = st.text_area(
-            "Actual Result",
-            placeholder="Enter the observed test execution result...",
-        )
-        save_execution = st.form_submit_button("Save Test Execution")
-
-    if save_execution:
-        if not actual_result.strip():
-            st.warning("Enter the actual result before saving.")
-        else:
-            try:
-                execution_id = save_test_execution(
-                    selected_test_case,
-                    execution_status,
-                    actual_result.strip(),
-                )
-                st.success(
-                    f"Test execution saved successfully. Execution ID: {execution_id}"
-                )
-                st.rerun()
-            except Exception as exc:
-                st.error(f"Could not save test execution: {exc}")
-
-try:
-    execution_history = get_test_executions()
-    if execution_history:
-        execution_columns = [
-            "Execution ID",
-            "Test Case ID",
-            "Status",
-            "Actual Result",
-            "Executed At",
-        ]
-        execution_df = pd.DataFrame(
-            execution_history,
-            columns=execution_columns,
-        )
-        st.markdown("**Recorded Test Executions**")
-        st.dataframe(
-            execution_df,
-            use_container_width=True,
-            hide_index=True,
-        )
-    else:
-        st.info("No test executions have been recorded yet.")
-except Exception as exc:
-    st.error(f"Could not load test execution history: {exc}")
-
-
 st.subheader("🚨 Missing Evidence")
 if flagged.empty:
     st.success("No traceability gaps detected.")
@@ -451,22 +367,7 @@ if st.button("Analyze Question", key="analyze_question"):
             )
             deterministic_answer = "No matching requirement rows were found in the current traceability matrix."
         else:
-            for _, row in result.iterrows():
-                with st.container(border=True):
-                    st.markdown(f"### {clean_value(row['Requirement'])}")
-                    st.write("**Description:**", clean_value(row["Description"]))
-
-                col1, col2 = st.columns(2)
-
-                with col1:
-                    st.write("**Design:**", clean_value(row["Design"]))
-                    st.write("**Test Cases:**", clean_value(row["Test Cases"]))
-
-                with col2:
-                    st.write("**Test Results:**", clean_value(row["Test Results"]))
-                    st.write("**Status:**", clean_value(row["Status"]))
-
-                st.write("**Issues:**", clean_value(row["Issues"]))
+            st.table(result.reset_index(drop=True))
             answer_lines = []
             for _, row in result.iterrows():
                 req_id = clean_value(row["Requirement"])

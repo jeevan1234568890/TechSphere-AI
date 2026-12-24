@@ -3,6 +3,7 @@ import sqlite3
 import csv
 from pathlib import Path
 from supabase import create_client
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 DB_PATH = BASE_DIR / "data" / "techsphere.db"
 CSV_PATH = BASE_DIR / "data" / "records.csv"
@@ -24,6 +25,7 @@ def initialize_database():
                 version INTEGER DEFAULT 1
             )
         """)
+
         conn.execute("""
             CREATE TABLE IF NOT EXISTS projects (
                 project_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -33,6 +35,17 @@ def initialize_database():
                 updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
         """)
+
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS test_executions (
+                execution_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                test_case_id TEXT NOT NULL,
+                status TEXT NOT NULL CHECK(status IN ('PASS', 'FAIL')),
+                actual_result TEXT NOT NULL,
+                executed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+
     print("Knowledge database initialized!")
 
 
@@ -41,8 +54,12 @@ def import_csv():
         print(f"CSV file not found: {CSV_PATH}")
         return
 
-    with open(CSV_PATH, "r", encoding="utf-8-sig",
-              newline="") as file:
+    with open(
+        CSV_PATH,
+        "r",
+        encoding="utf-8-sig",
+        newline=""
+    ) as file:
 
         reader = csv.DictReader(file)
 
@@ -110,34 +127,70 @@ def save_project(project_name, description=""):
 
 def get_all_projects():
     with get_connection() as conn:
-        return conn.execute(
-            """
+        return conn.execute("""
             SELECT project_id, project_name, description,
                    created_at, updated_at
             FROM projects
             ORDER BY created_at DESC
-            """
-        ).fetchall()
+        """).fetchall()
 
 
 def get_project(project_id):
     with get_connection() as conn:
-        return conn.execute(
-            """
+        return conn.execute("""
             SELECT project_id, project_name, description,
                    created_at, updated_at
             FROM projects
             WHERE project_id = ?
-            """,
-            (project_id,)
-        ).fetchone()
-if __name__ == "__main__":
-    initialize_database()
-    import_csv()
+        """, (project_id,)).fetchone()
 
-    print("\nDATABASE RECORDS:")
-    for record in get_all_records():
-        print(record)
+
+# TEST EXECUTION RECORDING
+
+def save_test_execution(test_case_id, status, actual_result):
+    test_case_id = str(test_case_id).strip()
+    status = str(status).strip().upper()
+    actual_result = str(actual_result).strip()
+
+    if not test_case_id:
+        raise ValueError("Test case ID cannot be empty.")
+
+    if status not in ("PASS", "FAIL"):
+        raise ValueError("Status must be PASS or FAIL.")
+
+    if not actual_result:
+        raise ValueError("Actual result cannot be empty.")
+
+    with get_connection() as conn:
+        cursor = conn.execute("""
+            INSERT INTO test_executions
+            (test_case_id, status, actual_result)
+            VALUES (?, ?, ?)
+        """, (test_case_id, status, actual_result))
+
+        return cursor.lastrowid
+
+
+def get_test_executions(test_case_id=None):
+    with get_connection() as conn:
+
+        if test_case_id:
+            return conn.execute("""
+                SELECT execution_id, test_case_id, status,
+                       actual_result, executed_at
+                FROM test_executions
+                WHERE test_case_id = ?
+                ORDER BY executed_at DESC
+            """, (str(test_case_id).strip(),)).fetchall()
+
+        return conn.execute("""
+            SELECT execution_id, test_case_id, status,
+                   actual_result, executed_at
+            FROM test_executions
+            ORDER BY executed_at DESC
+        """).fetchall()
+
+
 def sync_records_to_supabase(supabase):
     records = get_all_records()
 
@@ -163,3 +216,12 @@ def sync_records_to_supabase(supabase):
     ).execute()
 
     print(f"Synced {len(response.data)} records to Supabase.")
+
+
+if __name__ == "__main__":
+    initialize_database()
+    import_csv()
+
+    print("\nDATABASE RECORDS:")
+    for record in get_all_records():
+        print(record)
