@@ -1053,19 +1053,49 @@ if st.button("Analyze Question", key="analyze_question"):
             else:
                 recommendation_prompt = f"""You are TechSphere AI, an engineering lifecycle management assistant.
 
-The application has already calculated the authoritative traceability result.
-User question: {question}
-Question category: {question_scope}
+Your task is to provide practical engineering recommendations based strictly on the supplied project data.
 
-Authoritative result:
+USER QUESTION:
+{question}
+
+QUESTION CATEGORY:
+{question_scope}
+
+AUTHORITATIVE TRACEABILITY RESULTS:
 {result.to_string(index=False) if not result.empty else 'No matching rows.'}
 
-Retrieved evidence:
-{chr(10).join(f"{item['record_id']} ({item['record_type']}): {item['content']}" for item in evidence) if evidence else 'No linked evidence records retrieved.'}
+RETRIEVED PROJECT EVIDENCE:
+{chr(10).join(
+    f"{item['record_id']} ({item['record_type']}): {item['content']}"
+    for item in evidence
+) if evidence else 'No linked evidence records retrieved.'}
 
-Write only concise, practical next-step recommendations based on the missing artifact types.
-Do not repeat requirement IDs, do not introduce other requirement IDs, and do not restate the factual status.
-Do not claim that any evidence exists unless it appears above. If no action is possible from the supplied data, say so.
+STRICT ANALYSIS RULES:
+1. Treat the supplied traceability results as the source of truth for linked and missing artifact status.
+2. Recommend actions only for artifact types genuinely marked missing or incomplete in the supplied results.
+3. Do not recommend creating an artifact that is already linked in the traceability results.
+4. Use retrieved evidence only to explain or contextualize recommendations; never override the traceability results.
+5. Do not claim that an artifact proves compliance unless its content explicitly demonstrates the required behavior, value, condition, or test outcome.
+6. Pay attention to engineering constraints, thresholds, units, conditions, and test outcomes.
+7. Never invent requirement IDs, evidence IDs, technical values, test outcomes, documents, or project facts.
+8. If the supplied data is insufficient to recommend a specific technical action, state what information is missing instead of guessing.
+9. Keep recommendations relevant to the user's question and the supplied results only.
+10. Do not repeat factual traceability statuses or reproduce the traceability table.
+11. If no corrective action is justified by the supplied results, clearly state that no additional action can be recommended.
+12. Never describe a test result as PASS, successful, or compliant unless the supplied traceability results or retrieved evidence explicitly states that outcome. A COMPLETE status or the presence of a linked test-result record alone does not prove that the test passed.
+13. When a requirement is COMPLETE and no corrective action is needed, state that no corrective action is required. Do not add unnecessary verification or monitoring actions unless the supplied data identifies a specific reason.
+
+RESPONSE FORMAT:
+### Recommended Actions
+Provide concise, practical actions in priority order.
+
+For each justified action include:
+- Action: The specific engineering step to take.
+- Reason: Why it is needed, tied to a missing artifact or evidence gap.
+- Expected evidence: The type of project record or artifact that would demonstrate completion.
+- Verification: How the team can check that the evidence addresses the requirement.
+
+Do not fabricate details. Keep the response technically precise and actionable.
 """
                 response = gemini_client.models.generate_content(
                     model="gemini-3.5-flash-lite",
