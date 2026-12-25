@@ -331,6 +331,134 @@ DOCUMENT TEXT:
 
 
 # -----------------------------------------------------------------------------
+# DAY 2 - TASK 12: REQUIREMENT NORMALIZATION
+# -----------------------------------------------------------------------------
+if uploaded_file is not None and uploaded_file.name.lower().endswith(".pdf"):
+    st.divider()
+    st.subheader("📝 Normalize Extracted Requirements")
+
+    saved_source = st.session_state.get("identified_pdf_source")
+    saved_requirements = st.session_state.get("identified_pdf_requirements")
+
+    if saved_source == uploaded_file.name and saved_requirements:
+        st.caption(
+            "Standardize requirement statements while preserving their original "
+            "IDs, classifications, technical values, and meaning."
+        )
+
+        if st.button("Normalize Requirements", key="normalize_pdf_requirements"):
+            if gemini_client is None:
+                st.error("Gemini is not configured.")
+            else:
+                normalization_prompt = f"""You are an engineering requirements
+normalization specialist.
+
+Normalize the requirement statements in the JSON data below.
+
+Rules:
+- Return exactly the same number of requirement objects.
+- Preserve every requirement_id exactly as provided.
+- Preserve the original meaning and intent.
+- Preserve all numerical values, thresholds, units, conditions and constraints.
+- Correct grammar, capitalization, spacing and formatting.
+- Do not add technical details or assumptions.
+- Do not combine or split requirements.
+- Do not change categories or classification rationales.
+- Return ONLY a valid JSON array.
+- Each object must contain exactly:
+  requirement_id, normalized_requirement
+
+INPUT REQUIREMENTS:
+{json.dumps(saved_requirements, ensure_ascii=False, indent=2)}
+"""
+
+                try:
+                    with st.spinner("Normalizing engineering requirements..."):
+                        response = gemini_client.models.generate_content(
+                            model="gemini-3.5-flash-lite",
+                            contents=normalization_prompt,
+                        )
+
+                    raw_response = (response.text or "").strip()
+                    raw_response = re.sub(
+                        r"^```(?:json)?\s*|\s*```$",
+                        "",
+                        raw_response,
+                        flags=re.IGNORECASE,
+                    ).strip()
+
+                    normalized_data = json.loads(raw_response)
+
+                    if not isinstance(normalized_data, list):
+                        raise ValueError("Unexpected response format.")
+
+                    if len(normalized_data) != len(saved_requirements):
+                        raise ValueError(
+                            "The number of requirements changed. "
+                            "Normalization was rejected."
+                        )
+
+                    normalized_results = []
+                    for original, normalized in zip(
+                        saved_requirements, normalized_data
+                    ):
+                        if not isinstance(normalized, dict):
+                            raise ValueError("Invalid normalized requirement.")
+
+                        if normalized.get("requirement_id") != original["Requirement ID"]:
+                            raise ValueError(
+                                "A requirement ID was changed. "
+                                "Normalization was rejected."
+                            )
+
+                        statement = str(
+                            normalized.get("normalized_requirement", "")
+                        ).strip()
+
+                        if not statement:
+                            raise ValueError(
+                                "An empty normalized requirement was returned."
+                            )
+
+                        normalized_results.append({
+                            "Requirement ID": original["Requirement ID"],
+                            "Original Requirement": original["Requirement"],
+                            "Normalized Requirement": statement,
+                            "Category": original["Category"],
+                            "Classification Rationale": original[
+                                "Classification Rationale"
+                            ],
+                        })
+
+                    st.session_state["normalized_pdf_requirements"] = (
+                        normalized_results
+                    )
+                    st.session_state["normalized_pdf_source"] = uploaded_file.name
+
+                except json.JSONDecodeError:
+                    st.error("Gemini returned invalid JSON. Please try again.")
+                except Exception as exc:
+                    st.error(f"Requirement normalization failed: {exc}")
+
+        normalized_source = st.session_state.get("normalized_pdf_source")
+        normalized_results = st.session_state.get("normalized_pdf_requirements")
+
+        if normalized_source == uploaded_file.name and normalized_results:
+            st.success(
+                f"Successfully normalized {len(normalized_results)} requirement(s)."
+            )
+            st.dataframe(
+                pd.DataFrame(normalized_results),
+                use_container_width=True,
+                hide_index=True,
+            )
+
+    elif saved_source == uploaded_file.name:
+        st.info("No requirements are available to normalize.")
+    else:
+        st.info("First identify and classify requirements using Task 11.")
+
+# -----------------------------------------------------------------------------
 # AUTOMATIC EVIDENCE LINK VALIDATION
 # -----------------------------------------------------------------------------
 st.subheader("🔍 Evidence Link Validation")
