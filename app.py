@@ -458,6 +458,271 @@ INPUT REQUIREMENTS:
     else:
         st.info("First identify and classify requirements using Task 11.")
 
+
+# -----------------------------------------------------------------------------
+# DAY 2 - TASK 13: MATCH REQUIREMENTS WITH PROJECT EVIDENCE
+# -----------------------------------------------------------------------------
+if uploaded_file is not None and uploaded_file.name.lower().endswith(".pdf"):
+    st.divider()
+    st.subheader("🔗 Match Requirements with Project Evidence")
+
+    normalized_source = st.session_state.get("normalized_pdf_source")
+    normalized_results = st.session_state.get("normalized_pdf_requirements")
+
+    if normalized_source == uploaded_file.name and normalized_results:
+        st.caption(
+            "Compare normalized requirements against existing engineering "
+            "evidence, including technical values and constraints."
+        )
+
+        if st.button("Match Project Evidence", key="match_pdf_evidence"):
+            if gemini_client is None:
+                st.error("Gemini is not configured.")
+            else:
+                evidence_types = {"design", "test_case", "test_result"}
+
+                available_records = records.copy()
+                available_records["record_id"] = (
+                    available_records["record_id"].astype(str).str.strip()
+                )
+                available_records["record_type"] = (
+                    available_records["record_type"]
+                    .astype(str).str.strip().str.lower()
+                    .str.replace(r"[\s-]+", "_", regex=True)
+                )
+                available_records["content"] = (
+                    available_records["content"].astype(str).str.strip()
+                )
+                available_records["related_ids"] = (
+                    available_records["related_ids"].astype(str).str.strip()
+                )
+
+                evidence_records = available_records[
+                    available_records["record_type"].isin(evidence_types)
+                ]
+
+                evidence_data = evidence_records[
+                    ["record_id", "record_type", "content", "related_ids"]
+                ].to_dict(orient="records")
+
+                matching_prompt = f"""You are an engineering evidence analyst.
+
+Compare each normalized requirement with the supplied project evidence.
+
+For every requirement:
+- Identify evidence that supports the requirement.
+- Identify evidence that contradicts its technical values or constraints.
+- Identify related evidence that is insufficient to confirm the requirement.
+- Do not treat similar wording as proof of compliance.
+- Pay close attention to numerical values, units, thresholds and conditions.
+- Never invent evidence IDs.
+- Do not claim that missing evidence exists.
+
+Assessment must be exactly one of:
+SUPPORTS
+CONFLICTS
+RELATED
+
+Return ONLY a valid JSON array in this format:
+[
+  {{
+    "requirement_id": "REQ-101",
+    "matches": [
+      {{
+        "evidence_id": "DES-01",
+        "assessment": "CONFLICTS",
+        "rationale": "The evidence specifies 10 seconds, while the requirement specifies 5 seconds."
+      }}
+    ]
+  }}
+]
+
+Include every requirement, even when no evidence matches.
+Use an empty matches array when no relevant evidence exists.
+
+NORMALIZED REQUIREMENTS:
+{json.dumps(normalized_results, ensure_ascii=False, indent=2)}
+
+AVAILABLE PROJECT EVIDENCE:
+{json.dumps(evidence_data, ensure_ascii=False, indent=2)}
+"""
+
+                try:
+                    with st.spinner(
+                        "Comparing requirements with project evidence..."
+                    ):
+                        response = gemini_client.models.generate_content(
+                            model="gemini-3.5-flash-lite",
+                            contents=matching_prompt,
+                        )
+
+                    raw_response = (response.text or "").strip()
+                    raw_response = re.sub(
+                        r"^```(?:json)?\s*|\s*```$",
+                        "",
+                        raw_response,
+                        flags=re.IGNORECASE,
+                    ).strip()
+
+                    ai_matches = json.loads(raw_response)
+
+                    if not isinstance(ai_matches, list):
+                        raise ValueError("Unexpected Gemini response format.")
+
+                    valid_evidence = {
+                        row["record_id"]: row
+                        for row in evidence_data
+                    }
+
+                    requirement_lookup = {
+                        item["Requirement ID"]: item
+                        for item in normalized_results
+                    }
+
+                    validated_matches = []
+
+                    for item in ai_matches:
+                        if not isinstance(item, dict):
+                            continue
+
+                        requirement_id = str(
+                            item.get("requirement_id", "")
+                        ).strip()
+
+                        if requirement_id not in requirement_lookup:
+                            continue
+
+                        matches = item.get("matches", [])
+                        if not isinstance(matches, list):
+                            continue
+
+                        for match in matches:
+                            if not isinstance(match, dict):
+                                continue
+
+                            evidence_id = str(
+                                match.get("evidence_id", "")
+                            ).strip()
+
+                            assessment = str(
+                                match.get("assessment", "")
+                            ).strip().upper()
+
+                            if evidence_id not in valid_evidence:
+                                continue
+
+                            if assessment not in {
+                                "SUPPORTS", "CONFLICTS", "RELATED"
+                            }:
+                                continue
+
+                            evidence = valid_evidence[evidence_id]
+
+                            validated_matches.append({
+                                "Requirement ID": requirement_id,
+                                "Normalized Requirement": (
+                                    requirement_lookup[requirement_id][
+                                        "Normalized Requirement"
+                                    ]
+                                ),
+                                "Evidence ID": evidence_id,
+                                "Evidence Type": evidence["record_type"],
+                                "Evidence Description": evidence["content"],
+                                "Assessment": assessment,
+                                "Matching Rationale": str(
+                                    match.get("rationale", "")
+                                ).strip(),
+                                "Relationship": (
+                                    "Directly linked"
+                                    if requirement_id in [
+                                        value.strip()
+                                        for value in evidence["related_ids"].split(",")
+                                        if value.strip()
+                                    ]
+                                    else "Content-based suggestion"
+                                ),
+                            })
+
+                    result_rows = []
+
+                    for requirement in normalized_results:
+                        requirement_id = requirement["Requirement ID"]
+
+                        matches = [
+                            item for item in validated_matches
+                            if item["Requirement ID"] == requirement_id
+                        ]
+
+                        if any(
+                            item["Assessment"] == "CONFLICTS"
+                            for item in matches
+                        ):
+                            status = "CONFLICT DETECTED"
+                        elif any(
+                            item["Assessment"] == "SUPPORTS"
+                            for item in matches
+                        ):
+                            status = "SUPPORTING EVIDENCE FOUND"
+                        elif any(
+                            item["Assessment"] == "RELATED"
+                            for item in matches
+                        ):
+                            status = "POTENTIAL EVIDENCE"
+                        else:
+                            status = "NO RELEVANT EVIDENCE"
+
+                        if matches:
+                            for match in matches:
+                                result_rows.append({
+                                    **match,
+                                    "Matching Status": status,
+                                })
+                        else:
+                            result_rows.append({
+                                "Requirement ID": requirement_id,
+                                "Normalized Requirement": requirement[
+                                    "Normalized Requirement"
+                                ],
+                                "Evidence ID": "None",
+                                "Evidence Type": "None",
+                                "Evidence Description": "No relevant evidence found.",
+                                "Assessment": "NONE",
+                                "Matching Rationale": (
+                                    "No relevant project evidence was identified."
+                                ),
+                                "Relationship": "None",
+                                "Matching Status": status,
+                            })
+
+                    st.session_state["pdf_evidence_matches"] = result_rows
+                    st.session_state["pdf_evidence_match_source"] = (
+                        uploaded_file.name
+                    )
+
+                except json.JSONDecodeError:
+                    st.error(
+                        "Gemini returned invalid JSON. Please try matching again."
+                    )
+                except Exception as exc:
+                    st.error(f"Evidence matching failed: {exc}")
+
+        saved_matches = st.session_state.get("pdf_evidence_matches")
+        match_source = st.session_state.get("pdf_evidence_match_source")
+
+        if match_source == uploaded_file.name and saved_matches is not None:
+            st.success(
+                "Evidence matching completed. All returned evidence IDs "
+                "were validated against the project dataset."
+            )
+            st.dataframe(
+                pd.DataFrame(saved_matches),
+                use_container_width=True,
+                hide_index=True,
+            )
+
+    else:
+        st.info("Complete Task 12 normalization before matching evidence.")
+
 # -----------------------------------------------------------------------------
 # AUTOMATIC EVIDENCE LINK VALIDATION
 # -----------------------------------------------------------------------------
