@@ -890,6 +890,71 @@ fig = px.pie(
 )
 st.plotly_chart(fig, use_container_width=True)
 
+# -----------------------------------------------------------------------------
+# DAY 3 - TASK 18: DETAILED TRACEABILITY COVERAGE ANALYSIS
+# -----------------------------------------------------------------------------
+st.divider()
+st.subheader("📊 Detailed Traceability Coverage")
+st.caption(
+    "Coverage is calculated from linked evidence shown in the traceability "
+    "matrix. It indicates artifact presence, not successful requirement verification."
+)
+
+coverage_columns = {
+    "Design": "Design",
+    "Test Cases": "Test Cases",
+    "Test Results": "Test Results",
+    "Execution Results": "Execution Results",
+}
+
+missing_evidence_values = {
+    "", "missing", "none", "nan", "not available", "not applicable",
+    "no executions recorded", "not executed", "null"
+}
+
+def has_linked_coverage(value):
+    """Return True only when the matrix field contains a non-missing value."""
+    text = clean_value(value)
+    return text.lower() not in missing_evidence_values
+
+coverage_rows = []
+total_coverage_requirements = len(report)
+
+for evidence_label, report_column in coverage_columns.items():
+    if report_column in report.columns:
+        covered_count = int(report[report_column].apply(has_linked_coverage).sum())
+    else:
+        covered_count = 0
+
+    uncovered_count = total_coverage_requirements - covered_count
+    percentage = (
+        (covered_count / total_coverage_requirements) * 100
+        if total_coverage_requirements else 0.0
+    )
+    coverage_rows.append({
+        "Evidence Type": evidence_label,
+        "Covered Requirements": covered_count,
+        "Requirements Without Evidence": uncovered_count,
+        "Coverage (%)": round(percentage, 1),
+    })
+
+coverage_df = pd.DataFrame(coverage_rows)
+
+if total_coverage_requirements == 0:
+    st.info("No requirements are available for traceability coverage analysis.")
+else:
+    st.dataframe(coverage_df, use_container_width=True, hide_index=True)
+    coverage_chart = px.bar(
+        coverage_df,
+        x="Evidence Type",
+        y="Coverage (%)",
+        range_y=[0, 100],
+        text="Coverage (%)",
+        title="Requirement Evidence Coverage by Artifact Type",
+    )
+    coverage_chart.update_traces(texttemplate="%{text:.1f}%", textposition="outside")
+    st.plotly_chart(coverage_chart, use_container_width=True)
+
 st.subheader("📋 Requirement Traceability Matrix")
 st.dataframe(report, use_container_width=True, hide_index=True)
 
