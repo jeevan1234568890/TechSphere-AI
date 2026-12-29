@@ -31,7 +31,445 @@ from modules.knowledge_store import (
 # CONFIGURATION
 # -----------------------------------------------------------------------------
 load_dotenv()
-st.set_page_config(page_title="TechSphere AI", page_icon="🚀", layout="wide")
+st.set_page_config(page_title="TechSphere AI", page_icon="◈", layout="wide")
+st.markdown("""
+<style>
+:root {
+    --ts-bg: #382730;
+    --ts-sidebar: #2B1D25;
+    --ts-panel: #44313B;
+    --ts-panel-raised: #503945;
+    --ts-border: #76505F;
+    --ts-wine: #6F2D43;
+    --ts-rose: #B85B79;
+    --ts-rose-bright: #D47A96;
+    --ts-text: #F4EEF1;
+    --ts-muted: #B8A9B0;
+}
+
+.stApp {
+    background: radial-gradient(ellipse at 78% 4%, rgba(184,91,121,.20), transparent 36%), linear-gradient(180deg, #3B2A34 0%, #30232B 100%);
+    color: var(--ts-text);
+}
+[data-testid="stHeader"] { background: rgba(54,38,47,.96); }
+[data-testid="stSidebar"] {
+    background: linear-gradient(180deg, #30212A 0%, #281C23 100%);
+    border-right: 1px solid rgba(184,91,121,.22);
+}
+/* Black Cherry typography across every sidebar widget and navigation item. */
+[data-testid="stSidebar"] *,
+[data-testid="stSidebar"] [data-testid],
+[data-testid="stSidebar"] [data-testid] * {
+    color: #D4A5B4 !important;
+}
+[data-testid="stSidebar"] h1,
+[data-testid="stSidebar"] h2,
+[data-testid="stSidebar"] h3,
+[data-testid="stSidebar"] h4,
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] strong {
+    color: #E09BAD !important;
+}
+[data-testid="stSidebar"] [aria-current="page"] {
+    background: linear-gradient(90deg, rgba(111,45,67,.42), rgba(111,45,67,.12));
+    border-radius: 10px;
+}
+.block-container {
+    max-width: 1500px;
+    padding-top: 3.1rem;
+    padding-bottom: 3rem;
+}
+h1, h2, h3, h4, p, label, .stMarkdown, [data-testid="stCaptionContainer"] {
+    color: var(--ts-text);
+}
+h1, h2, h3 { letter-spacing: -.025em; }
+[data-testid="stMetric"] {
+    background: linear-gradient(145deg, rgba(78, 55, 66, .98), rgba(65,45,55,.98));
+    border: 1px solid rgba(184,91,121,.36);
+    border-radius: 15px;
+    padding: 18px 20px;
+    min-height: 126px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.16), inset 0 1px 0 rgba(255,255,255,.025);
+}
+[data-testid="stMetricLabel"] { color: #CBBCC3 !important; font-size: .88rem; }
+[data-testid="stMetricValue"] { color: #F7EFF2 !important; font-weight: 700; }
+[data-testid="stMetricDelta"] { color: var(--ts-rose-bright) !important; }
+.stButton > button, [data-testid="stDownloadButton"] button {
+    background: linear-gradient(135deg, #78334B, #542337);
+    color: #FFF7FA;
+    border: 1px solid rgba(212,122,150,.45);
+    border-radius: 10px;
+    font-weight: 600;
+    transition: all .18s ease;
+}
+.stButton > button:hover, [data-testid="stDownloadButton"] button:hover {
+    background: linear-gradient(135deg, #91445F, #673047);
+    border-color: #D47A96;
+    color: white;
+    box-shadow: 0 0 16px rgba(184,91,121,.18);
+}
+[data-testid="stTextInput"] input, [data-testid="stTextArea"] textarea,
+[data-testid="stSelectbox"] [data-baseweb="select"] > div,
+[data-testid="stNumberInput"] input, [data-testid="stDateInput"] input {
+    background: #3B2A34;
+    color: #F4EEF1;
+    border-color: #57303F;
+    border-radius: 9px;
+}
+[data-testid="stDataFrame"], [data-testid="stTable"] {
+    background: #40303A !important;
+    color: #F4EEF1 !important;
+    border: 1px solid rgba(184,91,121,.32);
+    border-radius: 11px;
+    overflow: hidden;
+}
+/* Native Streamlit tables: remove the bright default table surface. */
+[data-testid="stTable"] table,
+[data-testid="stTable"] thead,
+[data-testid="stTable"] tbody,
+[data-testid="stTable"] tr,
+[data-testid="stTable"] th,
+[data-testid="stTable"] td {
+    background-color: #40303A !important;
+    color: #F0E7EB !important;
+    border-color: rgba(184,91,121,.22) !important;
+}
+[data-testid="stTable"] th {
+    background: #57404B !important;
+    color: #E6A0B5 !important;
+    font-weight: 650 !important;
+}
+[data-testid="stDataFrame"] > div {
+    background: #40303A !important;
+}
+/* Uploaders, forms and widget containers use the same dark-wine surfaces. */
+[data-testid="stFileUploader"],
+[data-testid="stForm"],
+[data-testid="stVerticalBlockBorderWrapper"] {
+    background: rgba(61,43,53,.94);
+    border-color: rgba(184,91,121,.28) !important;
+    border-radius: 12px;
+}
+[data-testid="stFileUploader"] section {
+    background: #49343F !important;
+    border: 1px dashed rgba(184,91,121,.48) !important;
+    border-radius: 10px !important;
+}
+[data-testid="stFileUploader"] small,
+[data-testid="stFileUploader"] span {
+    color: #D7C8CF !important;
+}
+[data-testid="stCheckbox"] label,
+[data-testid="stRadio"] label,
+[data-testid="stMultiSelect"] label,
+[data-testid="stSelectbox"] label {
+    color: #E9DDE2 !important;
+}
+[data-testid="stAlert"] {
+    background: #49343F !important;
+    border: 1px solid rgba(184,91,121,.32) !important;
+    color: #F4EEF1 !important;
+}
+[data-testid="stExpander"] {
+    background: rgba(59,42,52,.92);
+    border: 1px solid rgba(184,91,121,.25);
+    border-radius: 11px;
+}
+[data-testid="stTabs"] button { color: #CBBCC3; }
+[data-testid="stTabs"] button[aria-selected="true"] {
+    color: #E7A0B6;
+    border-bottom-color: #B85B79;
+}
+hr { border-color: rgba(184,91,121,.22); }
+small, .stCaption { color: var(--ts-muted) !important; }
+
+/* Harmonize status messages, native widgets and embedded tables. */
+[data-testid="stAlert"] {
+    background: linear-gradient(135deg, #49313D, #3F2B36) !important;
+    border: 1px solid rgba(196, 117, 145, .34) !important;
+    border-left: 3px solid #A85B77 !important;
+    color: #F1E7EC !important;
+}
+[data-testid="stAlert"] p,
+[data-testid="stAlert"] span,
+[data-testid="stAlert"] div {
+    color: #F1E7EC !important;
+}
+[data-testid="stAlert"] svg {
+    color: #D99AAF !important;
+    fill: #D99AAF !important;
+}
+[data-testid="stAlert"] svg path {
+    stroke: #D99AAF !important;
+}
+[data-testid="stDataFrame"],
+[data-testid="stDataFrame"] > div,
+[data-testid="stDataFrame"] iframe {
+    background: #40303A !important;
+    color: #F1E7EC !important;
+    border-color: rgba(196, 117, 145, .28) !important;
+}
+[data-testid="stTable"] {
+    background: #40303A !important;
+}
+[data-testid="stTable"] table,
+[data-testid="stTable"] thead,
+[data-testid="stTable"] tbody,
+[data-testid="stTable"] tr,
+[data-testid="stTable"] td {
+    background: #40303A !important;
+    color: #F1E7EC !important;
+    border-color: rgba(196, 117, 145, .22) !important;
+}
+[data-testid="stTable"] th {
+    background: #59404C !important;
+    color: #E8B3C4 !important;
+}
+[data-testid="stFileUploader"] section,
+[data-testid="stForm"],
+[data-testid="stVerticalBlockBorderWrapper"],
+[data-testid="stExpander"] {
+    background: #44323D !important;
+    border-color: rgba(196, 117, 145, .30) !important;
+}
+[data-testid="stSidebar"] [data-testid="stAlert"] {
+    background: #493440 !important;
+}
+
+/* Keep chart surfaces transparent and chart labels legible. */
+.js-plotly-plot .plotly .bg {
+    fill: transparent !important;
+}
+.js-plotly-plot .plotly text {
+    fill: #EADFE4 !important;
+}
+.js-plotly-plot .plotly .gridlayer path {
+    stroke: rgba(220, 190, 203, .13) !important;
+}
+
+.ts-eyebrow {
+    color: #D47A96;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 2.1px;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+}
+.ts-hero-title {
+    color: #F7F0F3;
+    font-size: clamp(28px, 3vw, 39px);
+    font-weight: 750;
+    letter-spacing: -1.3px;
+    line-height: 1.15;
+    margin: 0;
+}
+.ts-hero-title span {
+    color: #D47A96;
+}
+.ts-hero-subtitle {
+    color: #BBAEB4;
+    font-size: 14px;
+    margin-top: 9px;
+    margin-bottom: 0;
+}
+.ts-section-title {
+    color: #F3EAF0;
+    font-size: 19px;
+    font-weight: 700;
+    letter-spacing: -.35px;
+    margin: 0 0 4px 0;
+}
+.ts-section-subtitle {
+    color: #B8A9B0;
+    font-size: 12px;
+    margin: 0;
+}
+
+/* Final colour correction: remove Streamlit's default blue, green and white surfaces. */
+[data-testid="stAlert"],
+[data-testid="stAlert"] > div,
+[data-testid="stAlert"] [data-testid="stMarkdownContainer"],
+[data-testid="stAlert"] [data-testid="stMarkdownContainer"] > p {
+    background: linear-gradient(135deg, #503743 0%, #44303B 100%) !important;
+    background-color: #493440 !important;
+    color: #F4EAF0 !important;
+    border-color: rgba(212, 122, 150, .42) !important;
+}
+[data-testid="stAlert"] svg,
+[data-testid="stAlert"] svg path,
+[data-testid="stAlert"] [data-testid="stIconMaterial"] {
+    color: #D99AAF !important;
+    fill: #D99AAF !important;
+    stroke: #D99AAF !important;
+}
+/* Sidebar informational callouts should not retain Streamlit blue. */
+[data-testid="stSidebar"] [data-testid="stAlert"],
+[data-testid="stSidebar"] [data-testid="stAlert"] > div {
+    background: linear-gradient(135deg, #503743, #44303B) !important;
+    border: 1px solid rgba(212, 122, 150, .38) !important;
+    border-left: 3px solid #B85B79 !important;
+}
+/* File uploader and widget interiors: no default white panels. */
+[data-testid="stFileUploader"],
+[data-testid="stFileUploader"] > section,
+[data-testid="stFileUploader"] section,
+[data-testid="stFileUploader"] [data-testid="stFileUploaderDropzone"],
+[data-testid="stFileUploader"] [data-testid="stFileUploaderDropzoneInstructions"],
+[data-testid="stTextInput"] > div,
+[data-testid="stTextArea"] > div,
+[data-testid="stSelectbox"] [data-baseweb="select"] > div,
+[data-testid="stNumberInput"] > div,
+[data-testid="stDateInput"] > div {
+    background: #493440 !important;
+    background-color: #493440 !important;
+    color: #F4EAF0 !important;
+    border-color: rgba(212, 122, 150, .40) !important;
+}
+[data-testid="stFileUploader"] button,
+[data-testid="stFileUploader"] small,
+[data-testid="stFileUploader"] span,
+[data-testid="stFileUploader"] p {
+    color: #E8D8E0 !important;
+}
+/* Harmonize status icons and any embedded Plotly SVG accents. */
+[data-testid="stAlert"] [class*="icon"],
+[data-testid="stAlert"] [data-testid="stIconMaterial"] {
+    color: #D99AAF !important;
+}
+.js-plotly-plot .plotly .barlayer path {
+    stroke: #D6A0B2 !important;
+}
+
+
+/* Black Cherry typography palette — preserves the existing wine background. */
+:root {
+    --ts-text: #D4A5B4;
+    --ts-muted: #B98A9A;
+    --ts-cherry-heading: #E09BAD;
+    --ts-cherry-section: #CA829A;
+    --ts-cherry-body: #D4A5B4;
+    --ts-cherry-muted: #B98A9A;
+}
+
+/* Main page typography */
+.stApp,
+.stApp p,
+.stApp li,
+.stApp label,
+.stApp [data-testid="stMarkdownContainer"],
+.stApp [data-testid="stMarkdownContainer"] p,
+.stApp [data-testid="stMarkdownContainer"] li {
+    color: var(--ts-cherry-body);
+}
+.stApp h1,
+.stApp h2,
+.stApp h3,
+.stApp h4,
+.ts-hero-title {
+    color: var(--ts-cherry-heading) !important;
+}
+.ts-hero-title span,
+.ts-eyebrow,
+.ts-section-title,
+[data-testid="stTabs"] button[aria-selected="true"] {
+    color: var(--ts-cherry-section) !important;
+}
+.ts-hero-subtitle,
+.ts-section-subtitle,
+small,
+.stCaption,
+[data-testid="stCaptionContainer"],
+[data-testid="stCaptionContainer"] * {
+    color: var(--ts-cherry-muted) !important;
+}
+
+/* Sidebar typography */
+[data-testid="stSidebar"] p,
+[data-testid="stSidebar"] label,
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"],
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p {
+    color: #D4A5B4 !important;
+}
+[data-testid="stSidebar"] h1,
+[data-testid="stSidebar"] h2,
+[data-testid="stSidebar"] h3,
+[data-testid="stSidebar"] h4 {
+    color: #E09BAD !important;
+}
+
+/* KPI cards and form controls */
+[data-testid="stMetricLabel"],
+[data-testid="stCheckbox"] label,
+[data-testid="stRadio"] label,
+[data-testid="stMultiSelect"] label,
+[data-testid="stSelectbox"] label {
+    color: #C995A7 !important;
+}
+[data-testid="stMetricValue"] {
+    color: #E09BAD !important;
+}
+[data-testid="stTextInput"] input,
+[data-testid="stTextArea"] textarea,
+[data-testid="stSelectbox"] [data-baseweb="select"] *,
+[data-testid="stNumberInput"] input,
+[data-testid="stDateInput"] input {
+    color: #E2B4C1 !important;
+    caret-color: #E09BAD !important;
+}
+[data-testid="stTextInput"] input::placeholder,
+[data-testid="stTextArea"] textarea::placeholder {
+    color: #B98A9A !important;
+    opacity: 1;
+}
+.stButton > button,
+[data-testid="stDownloadButton"] button,
+[data-testid="stFileUploader"] button {
+    color: #F0C4D0 !important;
+}
+
+/* Tables and alerts */
+[data-testid="stTable"] th,
+[data-testid="stDataFrame"] th {
+    color: #E09BAD !important;
+}
+[data-testid="stTable"] td,
+[data-testid="stDataFrame"] td,
+[data-testid="stAlert"] p,
+[data-testid="stAlert"] span,
+[data-testid="stAlert"] div {
+    color: #D4A5B4 !important;
+}
+[data-testid="stAlert"] svg,
+[data-testid="stAlert"] [data-testid="stIconMaterial"] {
+    color: #CA829A !important;
+    fill: #CA829A !important;
+}
+
+/* Plotly chart typography; chart surfaces and the page background stay intact. */
+.js-plotly-plot .plotly text {
+    fill: #D4A5B4 !important;
+}
+.js-plotly-plot .plotly .legend text,
+.js-plotly-plot .plotly .xtick text,
+.js-plotly-plot .plotly .ytick text {
+    fill: #C995A7 !important;
+}
+
+
+/* TechSphere identity: compact premium wordmark and restrained geometric section marks. */
+.ts-brand-lockup { display:flex; align-items:center; gap:12px; min-height:64px; margin:0 0 8px 0; padding:8px 0 12px 0; overflow:visible; }
+.ts-brand-mark { width:44px; height:44px; flex:0 0 44px; display:grid; place-items:center; border:1px solid rgba(212,165,180,.38); border-radius:12px; background:linear-gradient(145deg,rgba(111,45,67,.48),rgba(40,28,35,.72)); box-shadow:0 5px 14px rgba(0,0,0,.15),inset 0 1px 0 rgba(255,255,255,.05); }
+.ts-brand-mark svg { width:31px; height:31px; }
+.ts-brand-copy { min-width:0; display:flex; flex-direction:column; justify-content:center; overflow:visible; }
+.ts-brand-name { display:block; margin:0; padding:2px 0 3px; color:#E09BAD; font-size:1.62rem; line-height:1.24; font-weight:760; letter-spacing:-.04em; overflow:visible; }
+.ts-brand-subtitle { margin:4px 0 0 1px; color:#D4A5B4; font-size:.75rem; line-height:1.25; letter-spacing:.035em; }
+.ts-section-heading { display:flex; align-items:center; gap:9px; margin:1rem 0 .7rem 0; color:#E09BAD; font-size:1.12rem; line-height:1.3; font-weight:680; letter-spacing:-.018em; }
+@media (max-width: 700px) { .ts-brand-name { font-size:1.42rem; } .ts-brand-subtitle { font-size:.68rem; } .ts-brand-mark { width:40px; height:40px; flex-basis:40px; } .ts-brand-mark svg { width:28px; height:28px; } }
+.ts-section-mark { display:inline-grid; place-items:center; width:27px; height:27px; flex:0 0 27px; border:1px solid rgba(212,165,180,.38); border-radius:8px; color:#E09BAD; background:linear-gradient(145deg,rgba(111,45,67,.42),rgba(55,37,46,.8)); font-size:15px; line-height:1; }
+.ts-sidebar-heading { display:flex; align-items:center; gap:9px; margin:.4rem 0 .75rem 0; color:#E09BAD; font-size:1rem; font-weight:700; }
+.ts-sidebar-mark { display:inline-grid; place-items:center; width:24px; height:24px; border-radius:7px; border:1px solid rgba(212,165,180,.38); color:#E09BAD; background:rgba(111,45,67,.32); font-size:13px; }
+
+</style>
+""", unsafe_allow_html=True)
 
 
 def get_secret(name: str) -> str:
@@ -149,9 +587,22 @@ def assess_execution_coverage(requirement_text, test_case_text, actual_result, s
 # -----------------------------------------------------------------------------
 # SIDEBAR: PROJECT MANAGEMENT AND DATASET
 # -----------------------------------------------------------------------------
-st.title("🚀 TechSphere AI")
-st.caption("AI-Enabled Engineering Lifecycle Management")
-st.sidebar.header("📁 Project Management")
+st.markdown("""
+<div class="ts-brand-lockup">
+  <div class="ts-brand-mark" aria-label="TechSphere connected-node logo">
+    <svg viewBox="0 0 64 64" width="42" height="42" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <path d="M18 18L32 10L46 18V34L32 42L18 34V18Z" stroke="#E09BAD" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M18 34L32 42L46 34M32 10V26M18 18L32 26L46 18M32 26V54" stroke="#D4A5B4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="32" cy="10" r="3.2" fill="#E09BAD"/><circle cx="18" cy="18" r="3.2" fill="#D4A5B4"/>
+      <circle cx="46" cy="18" r="3.2" fill="#D4A5B4"/><circle cx="32" cy="26" r="3.6" fill="#E09BAD"/>
+      <circle cx="18" cy="34" r="3.2" fill="#D4A5B4"/><circle cx="46" cy="34" r="3.2" fill="#D4A5B4"/>
+      <circle cx="32" cy="54" r="3.2" fill="#E09BAD"/>
+    </svg>
+  </div>
+  <div class="ts-brand-copy"><div class="ts-brand-name">TechSphere AI</div><div class="ts-brand-subtitle">AI-Enabled Engineering Lifecycle Management</div></div>
+</div>
+""", unsafe_allow_html=True)
+st.sidebar.markdown('<div class="ts-sidebar-heading"><span class="ts-sidebar-mark">⌘</span>Project Management</div>', unsafe_allow_html=True)
 
 with st.sidebar.form("create_project_form"):
     project_name = st.text_input("Project Name")
@@ -187,7 +638,7 @@ if projects:
 else:
     st.sidebar.info("Create a project to get started.")
 
-st.sidebar.header("📂 Project Upload")
+st.sidebar.markdown('<div class="ts-sidebar-heading"><span class="ts-sidebar-mark">⇧</span>Project Upload</div>', unsafe_allow_html=True)
 uploaded_file = st.sidebar.file_uploader(
     "Upload Engineering Dataset",
     type=["csv", "xlsx", "pdf"]
@@ -320,7 +771,7 @@ except Exception as exc:
 # -----------------------------------------------------------------------------
 if uploaded_file is not None and uploaded_file.name.lower().endswith(".pdf"):
     st.divider()
-    st.subheader("🧩 Identify and Classify Engineering Requirements")
+    st.markdown('<div class="ts-section-heading"><span class="ts-section-mark">◇</span>Identify and Classify Engineering Requirements</div>', unsafe_allow_html=True)
 
     if extracted_pdf_text:
         st.caption(
@@ -428,7 +879,7 @@ DOCUMENT TEXT:
 # -----------------------------------------------------------------------------
 if uploaded_file is not None and uploaded_file.name.lower().endswith(".pdf"):
     st.divider()
-    st.subheader("📝 Normalize Extracted Requirements")
+    st.markdown('<div class="ts-section-heading"><span class="ts-section-mark">▤</span>Normalize Extracted Requirements</div>', unsafe_allow_html=True)
 
     saved_source = st.session_state.get("identified_pdf_source")
     saved_requirements = st.session_state.get("identified_pdf_requirements")
@@ -557,7 +1008,7 @@ INPUT REQUIREMENTS:
 # -----------------------------------------------------------------------------
 if uploaded_file is not None and uploaded_file.name.lower().endswith(".pdf"):
     st.divider()
-    st.subheader("🔗 Match Requirements with Project Evidence")
+    st.markdown('<div class="ts-section-heading"><span class="ts-section-mark">⌁</span>Match Requirements with Project Evidence</div>', unsafe_allow_html=True)
 
     normalized_source = st.session_state.get("normalized_pdf_source")
     normalized_results = st.session_state.get("normalized_pdf_requirements")
@@ -819,7 +1270,7 @@ AVAILABLE PROJECT EVIDENCE:
 # -----------------------------------------------------------------------------
 # AUTOMATIC EVIDENCE LINK VALIDATION
 # -----------------------------------------------------------------------------
-st.subheader("🔍 Evidence Link Validation")
+st.markdown('<div class="ts-section-heading"><span class="ts-section-mark">⌕</span>Evidence Link Validation</div>', unsafe_allow_html=True)
 known_ids = set(records["record_id"].astype(str).str.strip())
 invalid_links = []
 valid_links = 0
@@ -909,31 +1360,82 @@ complete = int((report["Status"].astype(str).str.upper() == "COMPLETE").sum())
 gaps = len(report) - complete
 flagged = report[report["Status"].astype(str).str.upper() == "GAP DETECTED"]
 
-st.divider()
-st.subheader("📊 Project Dashboard")
-c1, c2, c3, c4 = st.columns(4)
-c1.metric("Total Records", total)
-c2.metric("Requirements", requirements)
-c3.metric("Complete", complete)
-c4.metric("Requirements with Gaps", gaps)
+st.markdown("""
+<div style="display:flex; justify-content:space-between; align-items:flex-end; gap:24px; margin: 10px 0 26px 0;">
+  <div>
+    <div class="ts-eyebrow">TECHSPHERE AI&nbsp;&nbsp; / &nbsp;&nbsp;PROJECT OVERVIEW</div>
+    <h1 class="ts-hero-title">Engineering <span>Intelligence.</span></h1>
+    <p class="ts-hero-subtitle">Requirements, evidence and testing — connected in one engineering workspace.</p>
+  </div>
+  <div style="border:1px solid rgba(184,91,121,.35); background:rgba(38,23,31,.72); border-radius:11px; padding:11px 15px; color:#E9DDE2; font-size:13px; white-space:nowrap;">
+    <span style="color:#D47A96;">●</span>&nbsp; Traceability workspace
+  </div>
+</div>
+""", unsafe_allow_html=True)
 
-st.divider()
-st.subheader("📈 Traceability Overview")
+# KPI cards — original calculations and values are intentionally unchanged.
+c1, c2, c3, c4 = st.columns(4, gap="medium")
+with c1:
+    st.metric("Total Records", total)
+with c2:
+    st.metric("Requirements", requirements)
+with c3:
+    st.metric("Complete", complete)
+with c4:
+    st.metric("Requirements with Gaps", gaps)
+
+st.markdown("""
+<div style="margin: 28px 0 13px 0;">
+  <div class="ts-section-title">Traceability Overview</div>
+  <p class="ts-section-subtitle">Requirement completion versus identified traceability gaps.</p>
+</div>
+""", unsafe_allow_html=True)
+
 chart_data = pd.DataFrame({
     "Status": ["Complete", "Gap Detected"],
     "Count": [complete, gaps],
 })
+
 fig = px.pie(
-    chart_data, names="Status", values="Count", hole=0.55,
-    title="Requirement Coverage"
+    chart_data,
+    names="Status",
+    values="Count",
+    hole=0.68,
+    color="Status",
+    color_discrete_map={
+        "Complete": "#B85B79",
+        "Gap Detected": "#6F2D43",
+    },
 )
-st.plotly_chart(fig, use_container_width=True)
+fig.update_layout(
+    title=None,
+    paper_bgcolor="rgba(0,0,0,0)",
+    plot_bgcolor="rgba(0,0,0,0)",
+    font=dict(color="#EDE3E8", size=13, family="Arial"),
+    legend=dict(
+        orientation="h",
+        yanchor="bottom",
+        y=-0.12,
+        xanchor="center",
+        x=0.5,
+        font=dict(color="#CBBCC3", size=12),
+    ),
+    margin=dict(t=12, b=48, l=20, r=20),
+)
+fig.update_traces(
+    textposition="inside",
+    textinfo="percent+label",
+    textfont=dict(color="#FFF7FA", size=12),
+    marker=dict(line=dict(color="#170F13", width=3)),
+    hovertemplate="%{label}: %{value}<extra></extra>",
+)
+st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
 
 # -----------------------------------------------------------------------------
 # DAY 3 - TASK 18: DETAILED TRACEABILITY COVERAGE ANALYSIS
 # -----------------------------------------------------------------------------
 st.divider()
-st.subheader("📊 Detailed Traceability Coverage")
+st.markdown('<div class="ts-section-heading"><span class="ts-section-mark">▥</span>Detailed Traceability Coverage</div>', unsafe_allow_html=True)
 st.caption(
     "Coverage is calculated from linked evidence shown in the traceability "
     "matrix. It indicates artifact presence, not successful requirement verification."
@@ -983,6 +1485,7 @@ if total_coverage_requirements == 0:
     st.info("No requirements are available for traceability coverage analysis.")
 else:
     st.dataframe(coverage_df, use_container_width=True, hide_index=True)
+    wine_chart_palette = ["#A85B77", "#C77F98", "#815064", "#D6A0B2"]
     coverage_chart = px.bar(
         coverage_df,
         x="Evidence Type",
@@ -990,18 +1493,46 @@ else:
         range_y=[0, 100],
         text="Coverage (%)",
         title="Requirement Evidence Coverage by Artifact Type",
+        color="Evidence Type",
+        color_discrete_sequence=wine_chart_palette,
     )
-    coverage_chart.update_traces(texttemplate="%{text:.1f}%", textposition="outside")
+    coverage_chart.update_traces(
+        texttemplate="%{text:.1f}%",
+        textposition="outside",
+        marker_line_color="rgba(235, 195, 210, .42)",
+        marker_line_width=1,
+        hovertemplate="%{x}: %{y:.1f}%<extra></extra>",
+    )
+    coverage_chart.update_layout(
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        font=dict(color="#EADFE4", family="Arial", size=12),
+        title_font=dict(color="#F2E8ED", size=16),
+        xaxis=dict(
+            title_font=dict(color="#D8C5CE"),
+            tickfont=dict(color="#E4D7DD"),
+            gridcolor="rgba(220,190,203,.10)",
+            linecolor="rgba(196,117,145,.28)",
+        ),
+        yaxis=dict(
+            title_font=dict(color="#D8C5CE"),
+            tickfont=dict(color="#D8C5CE"),
+            gridcolor="rgba(220,190,203,.14)",
+            zerolinecolor="rgba(220,190,203,.18)",
+        ),
+        legend=dict(font=dict(color="#E4D7DD")),
+        margin=dict(t=55, b=55, l=45, r=25),
+    )
     st.plotly_chart(coverage_chart, use_container_width=True)
 
-st.subheader("📋 Requirement Traceability Matrix")
+st.markdown('<div class="ts-section-heading"><span class="ts-section-mark">▦</span>Requirement Traceability Matrix</div>', unsafe_allow_html=True)
 st.dataframe(report, use_container_width=True, hide_index=True)
 
 # -----------------------------------------------------------------------------
 # DAY 3 - TASK 17: BASIC REQUIREMENT QUALITY ANALYSIS
 # -----------------------------------------------------------------------------
 st.divider()
-st.subheader("📝 Requirement Quality Analysis")
+st.markdown('<div class="ts-section-heading"><span class="ts-section-mark">▤</span>Requirement Quality Analysis</div>', unsafe_allow_html=True)
 st.caption(
     "Rule-based preliminary checks for clarity, completeness, measurability "
     "and ambiguity. This analysis does not modify requirement text or "
@@ -1113,7 +1644,7 @@ else:
 # DAY 3 - TASK 19: BASIC REQUIREMENT RISK ANALYSIS
 # -----------------------------------------------------------------------------
 st.divider()
-st.subheader("⚠️ Basic Requirement Risk Analysis")
+st.markdown('<div class="ts-section-heading"><span class="ts-section-mark">△</span>Basic Requirement Risk Analysis</div>', unsafe_allow_html=True)
 st.caption(
     "Rule-based preliminary risk indicators derived from linked evidence, "
     "latest recorded test executions and requirement quality checks. "
@@ -1247,7 +1778,7 @@ else:
         "by itself prove that the requirement is verified."
     )
 
-st.subheader("🚨 Missing Evidence")
+st.markdown('<div class="ts-section-heading"><span class="ts-section-mark">!</span>Missing Evidence</div>', unsafe_allow_html=True)
 if flagged.empty:
     st.success("No traceability gaps detected.")
 else:
@@ -1265,7 +1796,7 @@ else:
 # TEST EXECUTION RECORDING
 # -----------------------------------------------------------------------------
 st.divider()
-st.subheader("🧪 Test Execution Recording")
+st.markdown('<div class="ts-section-heading"><span class="ts-section-mark">◉</span>Test Execution Recording</div>', unsafe_allow_html=True)
 
 test_cases = records[
     records["record_type"]
@@ -1321,7 +1852,7 @@ else:
             except Exception as exc:
                 st.error(f"Could not save execution: {exc}")
 
-st.subheader("📋 Recorded Test Executions")
+st.markdown('<div class="ts-section-heading"><span class="ts-section-mark">▦</span>Recorded Test Executions</div>', unsafe_allow_html=True)
 
 try:
     executions = get_test_executions()
@@ -1349,7 +1880,7 @@ except Exception as exc:
 # -----------------------------------------------------------------------------
 # ASK TECHSPHERE AI
 # -----------------------------------------------------------------------------
-st.subheader("🤖 Ask TechSphere AI")
+st.markdown('<div class="ts-section-heading"><span class="ts-section-mark">✳</span>Ask TechSphere AI</div>', unsafe_allow_html=True)
 question = st.text_input(
     "Ask about your engineering project",
     placeholder="Which requirements have missing test results?"
@@ -1393,7 +1924,7 @@ if st.button("Analyze Question", key="analyze_question"):
 
         # The traceability matrix is authoritative for factual status. Build the
         # answer in Python so an LLM cannot accidentally reuse an older REQ answer.
-        st.subheader("📊 Analysis Results")
+        st.markdown('<div class="ts-section-heading"><span class="ts-section-mark">▥</span>Analysis Results</div>', unsafe_allow_html=True)
         if result.empty:
             st.info(
                 f"No requirements matched {target_req if target_req else 'the requested filter'}. "
@@ -1426,10 +1957,10 @@ if st.button("Analyze Question", key="analyze_question"):
                     )
             deterministic_answer = "\n\n".join(answer_lines)
 
-        st.subheader("✅ Evidence-based Answer")
+        st.markdown('<div class="ts-section-heading"><span class="ts-section-mark">✓</span>Evidence-based Answer</div>', unsafe_allow_html=True)
         st.markdown(deterministic_answer)
 
-        st.subheader("📚 Retrieved Project Evidence")
+        st.markdown('<div class="ts-section-heading"><span class="ts-section-mark">▥</span>Retrieved Project Evidence</div>', unsafe_allow_html=True)
         try:
             artifact_ids = set()
             for _, target in result.iterrows():
@@ -1508,7 +2039,7 @@ if st.button("Analyze Question", key="analyze_question"):
                         "Reason": reason
                     })
 
-            st.subheader("🔍 Deterministic Execution Verification")
+            st.markdown('<div class="ts-section-heading"><span class="ts-section-mark">⌕</span>Deterministic Execution Verification</div>', unsafe_allow_html=True)
 
             if verification_findings:
                 verification_df = pd.DataFrame(verification_findings)
@@ -1531,7 +2062,7 @@ if st.button("Analyze Question", key="analyze_question"):
                 st.warning("No matching evidence records were found for these report rows.")
 
             # Task 15: Evidence-grounded project question answering.
-            st.subheader("🧠 Gemini Evidence-Grounded Answer")
+            st.markdown('<div class="ts-section-heading"><span class="ts-section-mark">◈</span>Gemini Evidence-Grounded Answer</div>', unsafe_allow_html=True)
             if gemini_client is None:
                 st.info(
                     "Gemini is not configured. "
@@ -1597,7 +2128,7 @@ State missing information, conflicts, or verification limitations relevant to th
                 st.session_state["gemini_question"] = question
 
                 # Task 16: Generate actionable recommendations separately from Q&A.
-                st.subheader("🧭 Gemini Actionable Recommendations")
+                st.markdown('<div class="ts-section-heading"><span class="ts-section-mark">↗</span>Gemini Actionable Recommendations</div>', unsafe_allow_html=True)
                 recommendation_prompt = f"""You are TechSphere AI, an engineering lifecycle management assistant.
 
 Generate concise, practical engineering actions using only the supplied project data.
@@ -1665,7 +2196,7 @@ If no action is justified, state that clearly. Do not fabricate actions to fill 
 # CSV AND PDF REPORT DOWNLOADS
 # -----------------------------------------------------------------------------
 st.divider()
-st.subheader("📥 Download Project Analysis")
+st.markdown('<div class="ts-section-heading"><span class="ts-section-mark">↓</span>Download Project Analysis</div>', unsafe_allow_html=True)
 csv_report = report.to_csv(index=False).encode("utf-8")
 st.download_button(
     label="Download Traceability Report",
@@ -1748,13 +2279,13 @@ def generate_pdf_report() -> bytes:
         colWidths=[55, 125, 60, 65, 65, 150, 60, 100],
     )
     table.setStyle(TableStyle([
-        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#263B5A")),
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#6F2D43")),
         ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
         ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
         ("FONTSIZE", (0, 0), (-1, -1), 7),
         ("VALIGN", (0, 0), (-1, -1), "TOP"),
         ("ROWBACKGROUNDS", (0, 1), (-1, -1),
-         [colors.white, colors.HexColor("#EDF2F7")]),
+         [colors.HexColor("#F2E7EC"), colors.HexColor("#E8D8E0")]),
         ("LEFTPADDING", (0, 0), (-1, -1), 5),
         ("RIGHTPADDING", (0, 0), (-1, -1), 5),
     ]))
@@ -1774,7 +2305,7 @@ def generate_pdf_report() -> bytes:
             ])
         coverage_table = Table(coverage_data, repeatRows=1)
         coverage_table.setStyle(TableStyle([
-            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#263B5A")),
+            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#6F2D43")),
             ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
             ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
             ("FONTSIZE", (0, 0), (-1, -1), 7),
@@ -1808,7 +2339,7 @@ def generate_pdf_report() -> bytes:
             ])
         quality_table = Table(quality_data, repeatRows=1)
         quality_table.setStyle(TableStyle([
-            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#263B5A")),
+            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#6F2D43")),
             ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
             ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
             ("FONTSIZE", (0, 0), (-1, -1), 7),
@@ -1842,7 +2373,7 @@ def generate_pdf_report() -> bytes:
             ])
         risk_table = Table(risk_data, repeatRows=1)
         risk_table.setStyle(TableStyle([
-            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#263B5A")),
+            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#6F2D43")),
             ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
             ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
             ("FONTSIZE", (0, 0), (-1, -1), 7),
@@ -1904,11 +2435,11 @@ def generate_pdf_report() -> bytes:
     return buffer.getvalue()
 
 
-st.subheader("📄 PDF Project Analysis Report")
+st.markdown('<div class="ts-section-heading"><span class="ts-section-mark">▤</span>PDF Project Analysis Report</div>', unsafe_allow_html=True)
 try:
     pdf_data = generate_pdf_report()
     st.download_button(
-        label="📥 Download PDF Analysis Report",
+        label="Download PDF Analysis Report",
         data=pdf_data,
         file_name="TechSphere_Project_Analysis.pdf",
         mime="application/pdf",
