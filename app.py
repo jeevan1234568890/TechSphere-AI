@@ -1069,6 +1069,145 @@ else:
         "a definitive judgment that the requirement is defective."
     )
 
+
+# -----------------------------------------------------------------------------
+# DAY 3 - TASK 19: BASIC REQUIREMENT RISK ANALYSIS
+# -----------------------------------------------------------------------------
+st.divider()
+st.subheader("⚠️ Basic Requirement Risk Analysis")
+st.caption(
+    "Rule-based preliminary risk indicators derived from linked evidence, "
+    "latest recorded test executions and requirement quality checks. "
+    "Risk levels support review; they are not a formal safety assessment."
+)
+
+
+def split_record_ids(value):
+    """Convert a comma-separated evidence field into clean record IDs."""
+    text = clean_value(value)
+    if text.lower() in {"", "missing", "none", "nan", "not available"}:
+        return []
+    return [item.strip() for item in text.split(",") if item.strip()]
+
+
+def assess_requirement_risk(row, quality_lookup):
+    """Assign a conservative risk level using the current project evidence."""
+    requirement_id = clean_value(row.get("Requirement", ""))
+    risk_factors = []
+    high_risk = False
+    medium_risk = False
+
+    design_ids = split_record_ids(row.get("Design", ""))
+    test_case_ids = split_record_ids(row.get("Test Cases", ""))
+    test_result_ids = split_record_ids(row.get("Test Results", ""))
+
+    if not design_ids:
+        risk_factors.append("Missing linked design")
+        high_risk = True
+
+    if not test_case_ids:
+        risk_factors.append("Missing linked test case")
+        high_risk = True
+
+    if not test_result_ids:
+        risk_factors.append("Missing formal test result")
+        medium_risk = True
+
+    latest_execution_statuses = []
+    for test_case_id in test_case_ids:
+        try:
+            recorded_executions = get_test_executions(test_case_id)
+        except Exception:
+            recorded_executions = []
+
+        if not recorded_executions:
+            risk_factors.append(f"No execution recorded for {test_case_id}")
+            medium_risk = True
+            continue
+
+        # get_test_executions returns newest first; use only the latest outcome.
+        latest_status = clean_value(recorded_executions[0][2]).upper()
+        latest_execution_statuses.append(latest_status)
+
+        if latest_status == "FAIL":
+            risk_factors.append(f"Latest execution failed for {test_case_id}")
+            high_risk = True
+        elif latest_status != "PASS":
+            risk_factors.append(
+                f"Unrecognized latest execution status for {test_case_id}"
+            )
+            medium_risk = True
+
+    quality = quality_lookup.get(requirement_id, {})
+    quality_flags = []
+    for field, expected in [
+        ("Clarity", "Needs Review"),
+        ("Completeness", "Needs Review"),
+        ("Measurability", "Needs Review"),
+        ("Ambiguity", "Review"),
+    ]:
+        if clean_value(quality.get(field, "")) == expected:
+            quality_flags.append(field)
+
+    if quality_flags:
+        risk_factors.append(
+            "Requirement quality needs review: " + ", ".join(quality_flags)
+        )
+        medium_risk = True
+
+    if high_risk:
+        risk_level = "High"
+    elif medium_risk:
+        risk_level = "Medium"
+    else:
+        risk_level = "Low"
+
+    return {
+        "Requirement": requirement_id,
+        "Description": clean_value(row.get("Description", "")),
+        "Risk Level": risk_level,
+        "Risk Factors": "; ".join(risk_factors) if risk_factors else "No listed risk indicators",
+        "Latest Execution Status": (
+            ", ".join(latest_execution_statuses)
+            if latest_execution_statuses else "No execution recorded"
+        ),
+    }
+
+
+if report.empty:
+    st.info("No requirements are available for risk analysis.")
+else:
+    quality_lookup = {}
+    if "quality_report" in locals() and not quality_report.empty:
+        quality_lookup = {
+            clean_value(item["Requirement"]): item
+            for _, item in quality_report.iterrows()
+        }
+
+    risk_rows = [
+        assess_requirement_risk(row, quality_lookup)
+        for _, row in report.iterrows()
+    ]
+    risk_report = pd.DataFrame(risk_rows)
+
+    high_risk_count = int((risk_report["Risk Level"] == "High").sum())
+    medium_risk_count = int((risk_report["Risk Level"] == "Medium").sum())
+    low_risk_count = int((risk_report["Risk Level"] == "Low").sum())
+
+    risk_col1, risk_col2, risk_col3 = st.columns(3)
+    risk_col1.metric("High Risk", high_risk_count)
+    risk_col2.metric("Medium Risk", medium_risk_count)
+    risk_col3.metric("Low Risk", low_risk_count)
+
+    st.dataframe(risk_report, use_container_width=True, hide_index=True)
+    st.caption(
+        "Rules: missing design, missing test case or a latest FAIL execution "
+        "results in High risk. Missing formal test result, no recorded execution, "
+        "or requirement quality flags result in at least Medium risk. "
+        "The highest applicable level is displayed. A PASS execution does not "
+        "by itself prove that the requirement is verified."
+    )
+
 st.subheader("🚨 Missing Evidence")
 if flagged.empty:
     st.success("No traceability gaps detected.")
