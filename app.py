@@ -1206,26 +1206,22 @@ RETRIEVED PROJECT EVIDENCE:
 DETERMINISTIC EXECUTION VERIFICATION:
 {pd.DataFrame(verification_findings).to_string(index=False) if verification_findings else 'No deterministic execution findings available.'}
 
-STRICT ANSWERING AND VERIFICATION RULES:
-1. Answer the user's actual engineering question directly before giving supporting details.
-2. Use only the supplied traceability results, retrieved project evidence, and deterministic execution findings for factual project claims.
-3. Identify relevant evidence using its exact record IDs and record types, and explain what each record establishes without overstating its meaning.
-4. Never invent requirement IDs, evidence IDs, technical values, test outcomes, documents, or project facts.
-5. If the supplied evidence does not answer the question, clearly state that the available evidence is insufficient.
-6. Treat the supplied traceability results as the authoritative source for linked and missing artifact status. Never change COMPLETE or GAP DETECTED.
-7. A linked test-result record alone does not prove that a requirement passed or was successfully verified.
-8. Never claim that an artifact proves compliance unless its content explicitly demonstrates the required behavior, values, conditions, and test outcome.
-9. Pay close attention to engineering constraints, thresholds, units, conditions, and test outcomes.
-10. Deterministic Python execution verification findings are authoritative. Never contradict or override them.
-11. Before treating a PASS execution as evidence that a requirement is satisfied, compare the test case and actual execution result with the exact behavior, values, conditions, and constraints stated in the requirement. A PASS only confirms that the recorded test case passed; it does not automatically prove that the requirement was tested.
-12. If the test case or execution description checks a different behavior, or does not explicitly cover the requirement, state that the PASS result does not demonstrate compliance and identify the specific evidence gap. Do not infer coverage from a shared topic or component name.
-13. Always distinguish traceability status from engineering verification status. COMPLETE means the required artifacts are linked according to the traceability results; it does not by itself mean the requirement has been successfully verified, validated, satisfied, or is compliant. Preserve the authoritative COMPLETE status.
-14. If deterministic execution verification marks a requirement NOT VERIFIED, explain the exact supplied reason and do not claim compliance, validation, or successful verification.
-15. If the supplied execution information says 'No executions recorded', explicitly state that no execution evidence is available and successful verification cannot be confirmed.
-16. A DEMONSTRATED finding applies only to the specific test case and execution assessed. Do not generalize it to other test cases or requirements.
-17. Do not turn the answer into generic recommendations. Focus on answering the question asked; include an action only when it is necessary to explain an evidence limitation directly relevant to the question.
-18. If there are no relevant records, say so rather than guessing.
-
+STRICT ANALYSIS RULES:
+1. Treat the supplied traceability results as the source of truth for linked and missing artifact status.
+2. Recommend actions only for artifact types genuinely marked missing or incomplete in the supplied results.
+3. Do not recommend creating an artifact that is already linked in the traceability results.
+4. Use retrieved evidence only to explain or contextualize recommendations; never override the traceability results.
+5. Do not claim that an artifact proves compliance unless its content explicitly demonstrates the required behavior, value, condition, or test outcome.
+6. Pay attention to engineering constraints, thresholds, units, conditions, and test outcomes.
+7. Never invent requirement IDs, evidence IDs, technical values, test outcomes, documents, or project facts.
+8. If the supplied data is insufficient to recommend a specific technical action, state what information is missing instead of guessing.
+9. Keep recommendations relevant to the user's question and the supplied results only.
+10. Do not repeat factual traceability statuses or reproduce the traceability table.
+11. If no corrective action is justified by the supplied results, clearly state that no additional action can be recommended.
+12. Never describe a test result as PASS, successful, or compliant unless the supplied traceability results or retrieved evidence explicitly states that outcome. A COMPLETE status or the presence of a linked test-result record alone does not prove that the test passed.
+13. When a requirement is COMPLETE and no corrective action is needed, state that no corrective action is required. Do not add unnecessary verification or monitoring actions unless the supplied data identifies a specific reason.
+14. Before treating a PASS execution as evidence that a requirement is satisfied, compare the test case and actual execution result with the exact behavior, values, conditions, and constraints stated in the requirement. A PASS only confirms that the recorded test case passed; it does not automatically prove that the requirement was tested. If the test case or execution description checks a different behavior, or does not explicitly cover the requirement, state that the PASS result does not demonstrate compliance and identify the specific evidence gap. Do not infer coverage from a shared topic or component name.
+15. Always distinguish traceability status from engineering verification status. COMPLETE means the required artifacts are linked according to the traceability results; it does not by itself mean the requirement has been successfully verified or is compliant. If Execution Results says 'No executions recorded', explicitly state that no execution evidence is available and successful verification cannot be confirmed. Do not describe the requirement as 'fully complete', 'verified', 'validated', 'satisfied', or 'compliant' unless the supplied test case and recorded execution result explicitly demonstrate the exact required behavior and constraints. Preserve the authoritative COMPLETE traceability status; do not change it.
 
 RESPONSE FORMAT:
 ### Answer
@@ -1245,6 +1241,67 @@ State missing information, conflicts, or verification limitations relevant to th
                 st.markdown(answer, unsafe_allow_html=False)
                 st.session_state["gemini_analysis"] = answer
                 st.session_state["gemini_question"] = question
+
+                # Task 16: Generate actionable recommendations separately from Q&A.
+                st.subheader("🧭 Gemini Actionable Recommendations")
+                recommendation_prompt = f"""You are TechSphere AI, an engineering lifecycle management assistant.
+
+Generate concise, practical engineering actions using only the supplied project data.
+
+USER QUESTION:
+{question}
+
+AUTHORITATIVE TRACEABILITY RESULTS:
+{result.to_string(index=False) if not result.empty else 'No matching rows.'}
+
+RETRIEVED PROJECT EVIDENCE:
+{chr(10).join(
+    f"{item['record_id']} ({item['record_type']}): {item['content']}"
+    for item in evidence
+) if evidence else 'No linked evidence records retrieved.'}
+
+DETERMINISTIC EXECUTION VERIFICATION:
+{pd.DataFrame(verification_findings).to_string(index=False) if verification_findings else 'No deterministic execution findings available.'}
+
+RECOMMENDATION RULES:
+1. Recommend an action only when a specific traceability gap, evidence conflict, or deterministic NOT VERIFIED finding justifies it.
+2. Base every action on the supplied records. Identify the exact requirement and evidence IDs when available.
+3. Do not recommend creating an artifact that is already linked in the traceability results.
+4. If a linked test case exists but its recorded execution does not demonstrate the requirement, recommend executing that existing test case with an actual result that explicitly records the required behavior, values, conditions, and constraints.
+5. Do not treat a PASS status, COMPLETE traceability status, or shared topic as proof of requirement verification.
+6. Preserve authoritative traceability statuses. Never change COMPLETE or GAP DETECTED.
+7. Never invent IDs, measurements, thresholds, outcomes, technical procedures, or project facts.
+8. Do not recommend generic monitoring, documentation, redesign, or extra testing unless the supplied evidence identifies a specific reason.
+9. If evidence is insufficient to specify a technical correction, state exactly what information is missing rather than guessing.
+10. If no corrective or verification action is justified by the supplied evidence, explicitly state: 'No additional action is justified by the available project evidence.'
+11. Keep recommendations limited to the current project data and do not answer a different question.
+
+RESPONSE FORMAT:
+### Recommended Actions
+For each justified action, provide:
+- **Action:** The specific engineering step.
+- **Reason:** The exact gap or conflict that makes it necessary.
+- **Expected Evidence:** The project record or result needed to demonstrate completion.
+- **Verification:** How to check that the new evidence addresses the requirement.
+
+If no action is justified, state that clearly. Do not fabricate actions to fill the response.
+"""
+                try:
+                    recommendation_response = gemini_client.models.generate_content(
+                        model="gemini-3.5-flash-lite",
+                        contents=recommendation_prompt,
+                    )
+                    recommendations = (
+                        recommendation_response.text
+                        or "No actionable recommendations were returned."
+                    )
+                    st.markdown(recommendations, unsafe_allow_html=False)
+                    st.session_state["gemini_recommendations"] = recommendations
+                except Exception as recommendation_exc:
+                    st.warning(
+                        "Actionable recommendation generation failed: "
+                        f"{recommendation_exc}"
+                    )
 
         except Exception as exc:
             st.error(f"Evidence retrieval or Gemini question answering failed: {exc}")
