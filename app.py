@@ -253,6 +253,45 @@ try:
         st.error("Missing columns: " + ", ".join(missing_columns))
         st.stop()
 
+    # Reject empty datasets before traceability analysis.
+    if records.empty:
+        st.error("The dataset contains no records.")
+        st.stop()
+
+    # Normalize record IDs and reject blank or duplicate identifiers.
+    records["record_id"] = records["record_id"].apply(clean_value)
+
+    if records["record_id"].eq("").any():
+        st.error("Dataset contains blank record IDs.")
+        st.stop()
+
+    duplicate_ids = records.loc[
+        records["record_id"].duplicated(keep=False), "record_id"
+    ].unique().tolist()
+
+    if duplicate_ids:
+        st.error("Duplicate record IDs detected: " + ", ".join(duplicate_ids))
+        st.stop()
+
+    # Normalize record types using the same convention as traceability analysis.
+    records["record_type"] = (
+        records["record_type"]
+        .apply(clean_value)
+        .str.lower()
+        .str.replace(r"[\s-]+", "_", regex=True)
+    )
+
+    valid_record_types = {
+        "requirement", "design", "test_case", "test_result"
+    }
+    invalid_types = sorted(
+        set(records["record_type"]) - valid_record_types
+    )
+
+    if invalid_types:
+        st.error("Invalid record types: " + ", ".join(invalid_types))
+        st.stop()
+
     report = analyze_traceability(records)
     if not isinstance(report, pd.DataFrame):
         report = pd.DataFrame(report)
