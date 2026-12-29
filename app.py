@@ -893,6 +893,117 @@ st.plotly_chart(fig, use_container_width=True)
 st.subheader("📋 Requirement Traceability Matrix")
 st.dataframe(report, use_container_width=True, hide_index=True)
 
+# -----------------------------------------------------------------------------
+# DAY 3 - TASK 17: BASIC REQUIREMENT QUALITY ANALYSIS
+# -----------------------------------------------------------------------------
+st.divider()
+st.subheader("📝 Requirement Quality Analysis")
+st.caption(
+    "Rule-based preliminary checks for clarity, completeness, measurability "
+    "and ambiguity. This analysis does not modify requirement text or "
+    "traceability status."
+)
+
+AMBIGUOUS_REQUIREMENT_TERMS = [
+    "fast", "quick", "easy", "user-friendly", "sufficient",
+    "adequate", "appropriate", "efficient", "robust",
+    "as soon as possible", "minimal", "maximum", "reliable",
+]
+
+REQUIREMENT_ACTION_WORDS = [
+    "must", "shall", "should", "will", "provide", "allow", "support",
+    "display", "send", "store", "record", "log", "detect", "measure",
+    "maintain", "generate", "process", "receive", " transmit",
+]
+
+
+def analyze_requirement_quality(description):
+    """Return preliminary quality indicators without changing source data."""
+    text = clean_value(description)
+    lower_text = text.lower()
+    issues = []
+
+    if not text:
+        return {
+            "Clarity": "Needs Review",
+            "Completeness": "Needs Review",
+            "Measurability": "Needs Review",
+            "Ambiguity": "Needs Review",
+            "Quality Issues": "Requirement description is empty.",
+        }
+
+    has_action = any(
+        re.search(r"\b" + re.escape(word.strip()) + r"\b", lower_text)
+        for word in REQUIREMENT_ACTION_WORDS
+    )
+    clarity = "Good" if len(text.split()) >= 5 and has_action else "Needs Review"
+    if clarity == "Needs Review":
+        issues.append("Check that the statement is understandable and identifies a clear action.")
+
+    has_subject = bool(re.search(
+        r"\b(system|device|user|application|sensor|software|service|"
+        r"controller|module|component|platform|the)\b",
+        lower_text,
+    ))
+    completeness = "Good" if has_subject and has_action else "Needs Review"
+    if completeness == "Needs Review":
+        issues.append("Check that the responsible subject and expected behaviour are specified.")
+
+    measurable_pattern = (
+        r"\b\d+(?:\.\d+)?\s*(?:seconds?|secs?|s|minutes?|mins?|hours?|hrs?|"
+        r"milliseconds?|ms|degrees?|°c|°f|%|meters?|metres?|mm|cm|kg|grams?|gb|mb)\b"
+        r"|\b(pass|fail|equal|greater|less|at least|at most|within|between|"
+        r"exactly|every|per)\b"
+    )
+    measurability = "Good" if re.search(measurable_pattern, lower_text) else "Needs Review"
+    if measurability == "Needs Review":
+        issues.append("Check for an objectively measurable value, limit, condition or outcome.")
+
+    found_ambiguous = [
+        term for term in AMBIGUOUS_REQUIREMENT_TERMS
+        if re.search(r"(?<!\w)" + re.escape(term) + r"(?!\w)", lower_text)
+    ]
+    ambiguity = "Review" if found_ambiguous else "No obvious ambiguity detected"
+    if found_ambiguous:
+        issues.append("Potentially ambiguous wording: " + ", ".join(found_ambiguous) + ".")
+
+    return {
+        "Clarity": clarity,
+        "Completeness": completeness,
+        "Measurability": measurability,
+        "Ambiguity": ambiguity,
+        "Quality Issues": " ".join(issues) if issues else "No obvious issues detected by these checks.",
+    }
+
+
+if report.empty:
+    st.info("No requirements are available for quality analysis.")
+else:
+    quality_base = report[["Requirement", "Description"]].copy()
+    quality_results = quality_base["Description"].apply(analyze_requirement_quality)
+    quality_results_df = pd.DataFrame(quality_results.tolist())
+    quality_report = pd.concat(
+        [quality_base.reset_index(drop=True), quality_results_df.reset_index(drop=True)],
+        axis=1,
+    )
+
+    st.dataframe(quality_report, use_container_width=True, hide_index=True)
+
+    flagged_quality = (
+        (quality_report["Clarity"] == "Needs Review")
+        | (quality_report["Completeness"] == "Needs Review")
+        | (quality_report["Measurability"] == "Needs Review")
+        | (quality_report["Ambiguity"] == "Review")
+    )
+    quality_count = int(flagged_quality.sum())
+    q1, q2 = st.columns(2)
+    q1.metric("Requirements analyzed", len(quality_report))
+    q2.metric("Flagged for quality review", quality_count)
+    st.caption(
+        "A flag indicates that a rule-based check needs human review; it is not "
+        "a definitive judgment that the requirement is defective."
+    )
+
 st.subheader("🚨 Missing Evidence")
 if flagged.empty:
     st.success("No traceability gaps detected.")
