@@ -1267,7 +1267,7 @@ RECOMMENDATION RULES:
 1. Recommend an action only when a specific traceability gap, evidence conflict, or deterministic NOT VERIFIED finding justifies it.
 2. Base every action on the supplied records. Identify the exact requirement and evidence IDs when available.
 3. Do not recommend creating an artifact that is already linked in the traceability results.
-4. If a linked test case exists but its recorded execution does not demonstrate the requirement, recommend executing that existing test case with an actual result that explicitly records the required behavior, values, conditions, and constraints.
+4. If an existing linked test case or its recorded execution does not explicitly demonstrate the exact requirement behavior, recommend executing that existing test case with an actual result covering the required behavior, values, conditions, and constraints. This rule applies even when the traceability status is COMPLETE. Generate a separate recommendation for every such requirement and never skip it merely because a test result has PASS status.
 5. Do not treat a PASS status, COMPLETE traceability status, or shared topic as proof of requirement verification.
 6. Preserve authoritative traceability statuses. Never change COMPLETE or GAP DETECTED.
 7. Never invent IDs, measurements, thresholds, outcomes, technical procedures, or project facts.
