@@ -92,6 +92,60 @@ def clean_value(value) -> str:
     return str(value).strip()
 
 
+def assess_execution_coverage(requirement_text, test_case_text, actual_result, status):
+    """Conservatively check whether a PASS execution demonstrates a requirement."""
+
+    status = str(status).strip().upper()
+
+    if not actual_result or not str(actual_result).strip():
+        return "NOT VERIFIED", "No actual execution result is recorded."
+
+    if status != "PASS":
+        return "NOT VERIFIED", f"Latest execution status is {status}, not PASS."
+
+    requirement = str(requirement_text).lower()
+    test_case = str(test_case_text).lower()
+    execution = str(actual_result).lower()
+
+    action_groups = [
+        ("log", ("log", "logging", "record", "recording")),
+        ("detect", ("detect", "detection")),
+        ("send", ("send", "sent", "transmit")),
+        ("alert", ("alert", "notification", "notify", "warning")),
+        ("display", ("display", "show", "indicate")),
+        ("store", ("store", "save", "retain")),
+        ("retain", ("retain", "store", "keep")),
+    ]
+
+    required_actions = [
+        group for group in action_groups
+        if re.search(r"\b" + re.escape(group[0]) + r"\b", requirement)
+    ]
+
+    if not required_actions:
+        return "NOT VERIFIED", "The requirement's behaviour cannot be checked by the current deterministic rules."
+
+    for _, equivalents in required_actions:
+        pattern = r"\b(" + "|".join(re.escape(word) for word in equivalents) + r")\b"
+
+        if not re.search(pattern, test_case):
+            return "NOT VERIFIED", "The test case does not explicitly cover the required behaviour."
+
+        if not re.search(pattern, execution):
+            return "NOT VERIFIED", "The actual execution result does not demonstrate the required behaviour."
+
+    required_numbers = re.findall(r"\b\d+(?:\.\d+)?\b", requirement)
+
+    for number in required_numbers:
+        if not re.search(r"\b" + re.escape(number) + r"\b", test_case):
+            return "NOT VERIFIED", f"The test case does not demonstrate the required value {number}."
+
+        if not re.search(r"\b" + re.escape(number) + r"\b", execution):
+            return "NOT VERIFIED", f"The actual execution result does not demonstrate the required value {number}."
+
+    return "DEMONSTRATED", "The PASS execution explicitly covers the required behaviour and numerical values."
+
+
 # -----------------------------------------------------------------------------
 # SIDEBAR: PROJECT MANAGEMENT AND DATASET
 # -----------------------------------------------------------------------------
@@ -1036,6 +1090,83 @@ if st.button("Analyze Question", key="analyze_question"):
                     evidence_by_id[item["record_id"]] = item
             evidence = list(evidence_by_id.values())
 
+            # Deterministic engineering execution verification.
+            verification_findings = []
+
+            for _, target in result.iterrows():
+                req_id = clean_value(target["Requirement"])
+                requirement_record = evidence_by_id.get(req_id)
+
+                if not requirement_record:
+                    continue
+
+                requirement_text = requirement_record["content"]
+                test_case_ids = [
+                    item.strip()
+                    for item in clean_value(target["Test Cases"]).split(",")
+                    if item.strip()
+                ]
+
+                if not test_case_ids:
+                    verification_findings.append({
+                        "Requirement": req_id,
+                        "Verification": "NOT VERIFIED",
+                        "Reason": "No linked test case is available."
+                    })
+                    continue
+
+                for test_case_id in test_case_ids:
+                    test_record = evidence_by_id.get(test_case_id)
+
+                    if not test_record:
+                        verification_findings.append({
+                            "Requirement": req_id,
+                            "Test Case": test_case_id,
+                            "Verification": "NOT VERIFIED",
+                            "Reason": "Test case evidence could not be retrieved."
+                        })
+                        continue
+
+                    executions = get_test_executions(test_case_id)
+
+                    if not executions:
+                        verification_findings.append({
+                            "Requirement": req_id,
+                            "Test Case": test_case_id,
+                            "Verification": "NOT VERIFIED",
+                            "Reason": "No execution has been recorded."
+                        })
+                        continue
+
+                    latest_execution = executions[0]
+
+                    verification, reason = assess_execution_coverage(
+                        requirement_text,
+                        test_record["content"],
+                        latest_execution[3],
+                        latest_execution[2]
+                    )
+
+                    verification_findings.append({
+                        "Requirement": req_id,
+                        "Test Case": test_case_id,
+                        "Verification": verification,
+                        "Reason": reason
+                    })
+
+            st.subheader("🔍 Deterministic Execution Verification")
+
+            if verification_findings:
+                verification_df = pd.DataFrame(verification_findings)
+                st.dataframe(
+                    verification_df,
+                    use_container_width=True,
+                    hide_index=True
+                )
+            else:
+                st.info("No execution verification findings are available.")
+
+
             if evidence:
                 st.success(f"Retrieved {len(evidence)} evidence records.")
                 for item in evidence:
@@ -1070,6 +1201,9 @@ RETRIEVED PROJECT EVIDENCE:
     for item in evidence
 ) if evidence else 'No linked evidence records retrieved.'}
 
+DETERMINISTIC EXECUTION VERIFICATION:
+{pd.DataFrame(verification_findings).to_string(index=False) if verification_findings else 'No deterministic execution findings available.'}
+
 STRICT ANALYSIS RULES:
 1. Treat the supplied traceability results as the source of truth for linked and missing artifact status.
 2. Recommend actions only for artifact types genuinely marked missing or incomplete in the supplied results.
@@ -1086,6 +1220,8 @@ STRICT ANALYSIS RULES:
 13. When a requirement is COMPLETE and no corrective action is needed, state that no corrective action is required. Do not add unnecessary verification or monitoring actions unless the supplied data identifies a specific reason.
 14. Before treating a PASS execution as evidence that a requirement is satisfied, compare the test case and actual execution result with the exact behavior, values, conditions, and constraints stated in the requirement. A PASS only confirms that the recorded test case passed; it does not automatically prove that the requirement was tested. If the test case or execution description checks a different behavior, or does not explicitly cover the requirement, state that the PASS result does not demonstrate compliance and identify the specific evidence gap. Do not infer coverage from a shared topic or component name.
 15. Always distinguish traceability status from engineering verification status. COMPLETE means the required artifacts are linked according to the traceability results; it does not by itself mean the requirement has been successfully verified or is compliant. If Execution Results says 'No executions recorded', explicitly state that no execution evidence is available and successful verification cannot be confirmed. Do not describe the requirement as 'fully complete', 'verified', 'validated', 'satisfied', or 'compliant' unless the supplied test case and recorded execution result explicitly demonstrate the exact required behavior and constraints. Preserve the authoritative COMPLETE traceability status; do not change it.
+
+16. The deterministic Python execution verification findings above are authoritative. If a requirement is marked NOT VERIFIED, never describe it as verified, demonstrated, validated, satisfied, or compliant. Explain the specific reason provided by Python. Gemini must not override or contradict these findings. A DEMONSTRATED result applies only to the recorded execution assessed.
 
 RESPONSE FORMAT:
 ### Recommended Actions
