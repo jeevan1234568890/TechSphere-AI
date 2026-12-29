@@ -1631,9 +1631,34 @@ csv_report = report.to_csv(index=False).encode("utf-8")
 st.download_button(
     label="Download Traceability Report",
     data=csv_report,
-    file_name="TechSphere_Analysis_Report.csv",
+    file_name="TechSphere_Traceability_Report.csv",
     mime="text/csv",
 )
+
+# Export the supporting engineering analyses when they are available.
+if "coverage_df" in locals() and not coverage_df.empty:
+    st.download_button(
+        label="Download Coverage Report",
+        data=coverage_df.to_csv(index=False).encode("utf-8"),
+        file_name="TechSphere_Coverage_Report.csv",
+        mime="text/csv",
+    )
+
+if "quality_report" in locals() and not quality_report.empty:
+    st.download_button(
+        label="Download Requirement Quality Report",
+        data=quality_report.to_csv(index=False).encode("utf-8"),
+        file_name="TechSphere_Requirement_Quality_Report.csv",
+        mime="text/csv",
+    )
+
+if "risk_report" in locals() and not risk_report.empty:
+    st.download_button(
+        label="Download Requirement Risk Report",
+        data=risk_report.to_csv(index=False).encode("utf-8"),
+        file_name="TechSphere_Requirement_Risk_Report.csv",
+        mime="text/csv",
+    )
 
 
 def generate_pdf_report() -> bytes:
@@ -1695,6 +1720,106 @@ def generate_pdf_report() -> bytes:
         ("RIGHTPADDING", (0, 0), (-1, -1), 5),
     ]))
     elements.extend([table, Spacer(1, 15)])
+
+    # Requirement evidence coverage summary.
+    elements.append(Paragraph("Requirement Evidence Coverage", styles["Heading2"]))
+    if "coverage_df" in globals() and not coverage_df.empty:
+        coverage_data = [[
+            Paragraph(escape(str(col)), header_style)
+            for col in coverage_df.columns
+        ]]
+        for _, coverage_row in coverage_df.iterrows():
+            coverage_data.append([
+                Paragraph(escape(clean_value(coverage_row[col])), cell_style)
+                for col in coverage_df.columns
+            ])
+        coverage_table = Table(coverage_data, repeatRows=1)
+        coverage_table.setStyle(TableStyle([
+            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#263B5A")),
+            ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+            ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
+            ("FONTSIZE", (0, 0), (-1, -1), 7),
+            ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ]))
+        elements.extend([coverage_table, Spacer(1, 15)])
+        elements.append(Paragraph(
+            "Coverage measures linked evidence presence, not successful verification.",
+            styles["Normal"],
+        ))
+    else:
+        elements.append(Paragraph(
+            "No requirement coverage data is available.",
+            styles["Normal"],
+        ))
+
+    # Requirement quality analysis summary.
+    elements.append(Paragraph("Requirement Quality Analysis", styles["Heading2"]))
+    if "quality_report" in globals() and not quality_report.empty:
+        quality_columns = [
+            "Requirement", "Clarity", "Completeness",
+            "Measurability", "Ambiguity", "Quality Issues",
+        ]
+        quality_data = [[
+            Paragraph(escape(col), header_style) for col in quality_columns
+        ]]
+        for _, quality_row in quality_report.iterrows():
+            quality_data.append([
+                Paragraph(escape(clean_value(quality_row.get(col, ""))), cell_style)
+                for col in quality_columns
+            ])
+        quality_table = Table(quality_data, repeatRows=1)
+        quality_table.setStyle(TableStyle([
+            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#263B5A")),
+            ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+            ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
+            ("FONTSIZE", (0, 0), (-1, -1), 7),
+            ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ]))
+        elements.extend([quality_table, Spacer(1, 15)])
+        elements.append(Paragraph(
+            "Rule-based quality flags indicate items for human review; they are not definitive judgments.",
+            styles["Normal"],
+        ))
+    else:
+        elements.append(Paragraph(
+            "No requirement quality data is available.",
+            styles["Normal"],
+        ))
+
+    # Requirement risk analysis summary.
+    elements.append(Paragraph("Basic Requirement Risk Analysis", styles["Heading2"]))
+    if "risk_report" in globals() and not risk_report.empty:
+        risk_columns = [
+            "Requirement", "Risk Level", "Risk Factors",
+            "Latest Execution Status",
+        ]
+        risk_data = [[
+            Paragraph(escape(col), header_style) for col in risk_columns
+        ]]
+        for _, risk_row in risk_report.iterrows():
+            risk_data.append([
+                Paragraph(escape(clean_value(risk_row.get(col, ""))), cell_style)
+                for col in risk_columns
+            ])
+        risk_table = Table(risk_data, repeatRows=1)
+        risk_table.setStyle(TableStyle([
+            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#263B5A")),
+            ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+            ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
+            ("FONTSIZE", (0, 0), (-1, -1), 7),
+            ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ]))
+        elements.extend([risk_table, Spacer(1, 15)])
+        elements.append(Paragraph(
+            "Risk levels are preliminary rule-based indicators, not a formal safety assessment.",
+            styles["Normal"],
+        ))
+    else:
+        elements.append(Paragraph(
+            "No requirement risk data is available.",
+            styles["Normal"],
+        ))
+
     elements.append(Paragraph("Missing Evidence Summary", styles["Heading2"]))
 
     if flagged.empty:
